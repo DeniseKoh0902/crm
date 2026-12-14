@@ -30,6 +30,7 @@ import site.easy.to.build.crm.service.drive.GoogleDriveFileService;
 import site.easy.to.build.crm.service.file.FileService;
 import site.easy.to.build.crm.service.lead.LeadActionService;
 import site.easy.to.build.crm.service.lead.LeadService;
+import site.easy.to.build.crm.service.pipeline.PipelineService;
 import site.easy.to.build.crm.service.settings.LeadEmailSettingsService;
 import site.easy.to.build.crm.service.user.UserService;
 import site.easy.to.build.crm.util.*;
@@ -52,6 +53,7 @@ public class LeadController {
     private final UserService userService;
     private final CustomerService customerService;
     private final LeadActionService leadActionService;
+    private final PipelineService pipelineService;
     private final GoogleCalendarApiService googleCalendarApiService;
     private final FileService fileService;
     private final GoogleDriveApiService googleDriveApiService;
@@ -65,12 +67,14 @@ public class LeadController {
     public LeadController(LeadService leadService, AuthenticationUtils authenticationUtils, UserService userService, CustomerService customerService,
                           LeadActionService leadActionService, GoogleCalendarApiService googleCalendarApiService, FileService fileService,
                           GoogleDriveApiService googleDriveApiService, GoogleDriveFileService googleDriveFileService, FileUtil fileUtil,
-                          LeadEmailSettingsService leadEmailSettingsService, GoogleGmailApiService googleGmailApiService, EntityManager entityManager) {
+                          LeadEmailSettingsService leadEmailSettingsService, GoogleGmailApiService googleGmailApiService,
+                          EntityManager entityManager, PipelineService pipelineService) {
         this.leadService = leadService;
         this.authenticationUtils = authenticationUtils;
         this.userService = userService;
         this.customerService = customerService;
         this.leadActionService = leadActionService;
+        this.pipelineService = pipelineService;
         this.googleCalendarApiService = googleCalendarApiService;
         this.fileService = fileService;
         this.googleDriveApiService = googleDriveApiService;
@@ -118,6 +122,8 @@ public class LeadController {
         }
 
         model.addAttribute("lead", lead);
+        model.addAttribute("stageHistory", pipelineService.getStageHistory(
+                id, userId, AuthorizationUtil.hasRole(authentication, "ROLE_MANAGER")));
         model.addAttribute("event", eventDisplay);
         model.addAttribute("attachments", attachments);
         return "lead/show-details";
@@ -192,6 +198,8 @@ public class LeadController {
         lead.setManager(manager);
         lead.setGoogleDriveFolderId(folderId);
         lead.setCreatedAt(LocalDateTime.now());
+        // The pipeline lifecycle is separate from the existing scheduling/assignment status.
+        lead.setPipelineStage(PipelineStage.NEW);
 
         ObjectMapper objectMapper = new ObjectMapper();
         List<Attachment> allFiles = objectMapper.readValue(files, new TypeReference<List<Attachment>>() {
@@ -414,6 +422,8 @@ public class LeadController {
         lead.setManager(manager);
         lead.setGoogleDriveFolderId(folderId);
         lead.setCreatedAt(originalLead.getCreatedAt());
+        // Pipeline stage changes must go through PipelineService so they are logged.
+        lead.setPipelineStage(prevLead.getPipelineStage());
         fileUtil.deleteOldFiles(oldFiles, lead);
         if (!(authentication instanceof UsernamePasswordAuthenticationToken) && googleDriveFileService != null) {
             fileUtil.deleteGoogleDriveFiles(oldGoogleDriveFiles, authentication);
@@ -511,16 +521,13 @@ public class LeadController {
 
     private void saveLeadActions(Lead lead, Lead prevLead) {
         StringBuilder changes = getChanges(prevLead, lead);
-        List<LeadAction> leadActions = new ArrayList<>();
         if (!changes.isEmpty()) {
             LeadAction leadAction = new LeadAction();
             leadAction.setLead(lead);
             leadAction.setTimestamp(LocalDateTime.now());
             leadAction.setAction(changes.toString());
-            leadActions.add(leadAction);
             leadActionService.save(leadAction);
         }
-        lead.setLeadActions(leadActions);
     }
 
     public void processEmailSettingsChanges(Map<String, Pair<String, String>> changes, int userId, OAuthUser oAuthUser,

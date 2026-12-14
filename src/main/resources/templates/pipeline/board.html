@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<div th:insert="~{/general/head.html}"></div>
+<link th:href="@{/css/style.min.css}" rel="stylesheet">
+</head>
+<body class="skin-blue fixed-layout">
+<div id="main-wrapper">
+    <div th:insert="~{/general/header.html}"></div>
+    <div th:insert="~{/general/left-sidebar.html}"></div>
+    <div class="page-wrapper">
+        <div class="container-fluid">
+            <div th:insert="~{/general/page-titles.html}"></div>
+            <div class="row">
+                <div class="col-12">
+                    <div class="alert alert-success" th:if="${successMessage}" th:text="${successMessage}"></div>
+                    <div class="alert alert-danger" th:if="${errorMessage}" th:text="${errorMessage}"></div>
+                </div>
+            </div>
+            <div class="row">
+                <section class="col-xl-4 col-md-6 col-12 mb-4" th:each="stage : ${stages}">
+                    <div class="card h-100">
+                        <div class="card-body">
+                            <h4 class="card-title" th:text="${stage}">NEW</h4>
+                            <p class="text-muted" th:if="${#lists.isEmpty(leadsByStage.get(stage))}">No leads in this stage.</p>
+                            <article class="border rounded p-3 mb-3" th:each="lead : ${leadsByStage.get(stage)}">
+                                <h5><a th:href="@{/employee/lead/show/{id}(id=${lead.leadId})}" th:text="${lead.name}">Lead</a></h5>
+                                <p class="mb-1" th:if="${lead.customer != null}">
+                                    Customer: <span th:text="${lead.customer.name}">Customer</span>
+                                </p>
+                                <p class="mb-1" th:if="${lead.employee != null}">
+                                    Assigned: <span th:text="${lead.employee.username}">Employee</span>
+                                </p>
+                                <p class="text-muted mb-2">Existing status: <span th:text="${lead.status}">status</span></p>
+                                <form th:action="@{/employee/pipeline/move/{id}(id=${lead.leadId})}" method="post">
+                                    <input type="hidden" name="page" th:value="${currentPage}">
+                                    <label class="sr-only" th:for="|stage-${lead.leadId}|">Move pipeline stage</label>
+                                    <select class="form-control mb-2" name="stage" th:id="|stage-${lead.leadId}|">
+                                        <option th:each="option : ${stages}" th:value="${option}" th:text="${option}"
+                                                th:selected="${option == lead.pipelineStage}"></option>
+                                    </select>
+                                    <button type="submit" class="btn btn-primary btn-sm">Save stage</button>
+                                </form>
+                            </article>
+                        </div>
+                    </div>
+                </section>
+            </div>
+            <nav aria-label="Pipeline pages" th:if="${totalPages > 1}">
+                <ul class="pagination justify-content-center">
+                    <li class="page-item" th:classappend="${!hasPrevious ? 'disabled' : ''}">
+                        <a class="page-link" th:if="${hasPrevious}" th:href="@{/employee/pipeline(page=${currentPage - 1})}">Previous</a>
+                        <span class="page-link" th:unless="${hasPrevious}">Previous</span>
+                    </li>
+                    <li class="page-item disabled">
+                        <span class="page-link" th:text="|Page ${currentPage + 1} of ${totalPages}|">Page 1 of 1</span>
+                    </li>
+                    <li class="page-item" th:classappend="${!hasNext ? 'disabled' : ''}">
+                        <a class="page-link" th:if="${hasNext}" th:href="@{/employee/pipeline(page=${currentPage + 1})}">Next</a>
+                        <span class="page-link" th:unless="${hasNext}">Next</span>
+                    </li>
+                </ul>
+            </nav>
+        </div>
+    </div>
+    <div th:insert="~{/general/footer.html}"></div>
+</div>
+</body>
+</html>

@@ -2,6 +2,7 @@ package site.easy.to.build.crm.service.lead;
 
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import site.easy.to.build.crm.entity.Customer;
 import site.easy.to.build.crm.repository.LeadRepository;
@@ -31,6 +32,16 @@ public class LeadServiceImpl implements LeadService {
     @Override
     public List<Lead> findAssignedLeads(int userId) {
         return leadRepository.findByEmployeeId(userId);
+    }
+
+    @Override
+    public Page<Lead> findAssignedLeads(int userId, Pageable pageable) {
+        return leadRepository.findByEmployeeId(userId, pageable);
+    }
+
+    @Override
+    public Page<Lead> findAll(Pageable pageable) {
+        return leadRepository.findAll(pageable);
     }
 
     @Override

@@ -126,6 +126,7 @@
                         <li><a th:href="${home + 'employee/lead/assigned-leads'}">Assigned Leads</a></li>
                         <li><a th:if="${#authorization.expression('hasRole(''ROLE_MANAGER'')')}" th:href="${home + 'employee/lead/created-leads'}">Created Leads</a></li>
                         <li><a th:href="${home + 'employee/lead/create'}">Create new Lead</a></li>
+                        <li><a th:href="${home + 'employee/pipeline'}">Sales Pipeline</a></li>
                     </ul>
                 </li>
                 <li class="nav-small-cap">--- Contracts</li>

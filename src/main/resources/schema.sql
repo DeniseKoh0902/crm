@@ -244,6 +244,7 @@ CREATE TABLE IF NOT EXISTS `trigger_lead` (
   `phone` varchar(20) DEFAULT NULL,
   `employee_id` int DEFAULT NULL,
   `status` varchar(50) DEFAULT NULL,
+  `pipeline_stage` varchar(32) NOT NULL DEFAULT 'NEW',
   `meeting_id` varchar(255) DEFAULT NULL,
   `google_drive` tinyint(1) DEFAULT NULL,
   `google_drive_folder_id` varchar(255) DEFAULT NULL,

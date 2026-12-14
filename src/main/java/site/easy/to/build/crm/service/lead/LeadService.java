@@ -1,5 +1,7 @@
 package site.easy.to.build.crm.service.lead;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import site.easy.to.build.crm.entity.Customer;
 import site.easy.to.build.crm.entity.Lead;
 
@@ -11,6 +13,10 @@ public interface LeadService {
     public List<Lead> findAll();
 
     public List<Lead> findAssignedLeads(int userId);
+
+    Page<Lead> findAssignedLeads(int userId, Pageable pageable);
+
+    Page<Lead> findAll(Pageable pageable);
 
     public List<Lead> findCreatedLeads(int userId);
 

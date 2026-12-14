@@ -2,6 +2,7 @@ package site.easy.to.build.crm.entity;
 
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 
 import java.time.LocalDateTime;
@@ -23,6 +24,11 @@ public class Lead {
     @NotBlank(message = "Status is required")
     @Pattern(regexp = "^(meeting-to-schedule|scheduled|archived|success|assign-to-sales)$", message = "Invalid status")
     private String status;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "pipeline_stage", nullable = false, length = 32)
+    @NotNull(message = "Pipeline stage is required")
+    private PipelineStage pipelineStage = PipelineStage.NEW;
 
     @Column(name = "phone")
     private String phone;
@@ -103,6 +109,21 @@ public class Lead {
 
     public void setStatus(String status) {
         this.status = status;
+    }
+
+    public PipelineStage getPipelineStage() {
+        return pipelineStage;
+    }
+
+    public void setPipelineStage(PipelineStage pipelineStage) {
+        this.pipelineStage = pipelineStage;
+    }
+
+    @PrePersist
+    private void assignInitialPipelineStage() {
+        if (pipelineStage == null) {
+            pipelineStage = PipelineStage.NEW;
+        }
     }
 
     public String getPhone() {

@@ -1,6 +1,7 @@
 package site.easy.to.build.crm.repository;
 
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Page;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 import site.easy.to.build.crm.entity.Customer;
@@ -16,6 +17,8 @@ public interface LeadRepository extends JpaRepository<Lead, Integer> {
     public List<Lead> findByManagerId(int userId);
 
     public List<Lead> findByEmployeeId(int userId);
+
+    Page<Lead> findByEmployeeId(int userId, Pageable pageable);
 
     Lead findByMeetingId(String meetingId);
 

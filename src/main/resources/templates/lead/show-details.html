@@ -85,9 +85,14 @@
                                     <br>
                                     <p class="text-muted" th:text="${lead.status}"></p>
                                 </div>
+                                <div class="col-md-2 col-xs-6 b-r"> <strong>Pipeline Stage</strong>
+                                    <br>
+                                    <p class="text-muted" th:text="${lead.pipelineStage}"></p>
+                                </div>
                                 <div class="col-md-4 col-xs-6"> <strong>Assigned Employee</strong>
                                     <br>
-                                    <p class="text-muted" th:text="${lead.employee.username}"></p>
+                                    <p class="text-muted" th:if="${lead.employee != null}" th:text="${lead.employee.username}"></p>
+                                    <p class="text-muted" th:if="${lead.employee == null}">Unassigned</p>
                                 </div>
                                 <div class="col-md-12">
                                     <h4>
@@ -105,6 +110,15 @@
                                     </div>
                                 </div>
                             </div>
+                            <hr>
+                            <h4 class="card-title">Pipeline Stage History</h4>
+                            <p class="text-muted" th:if="${#lists.isEmpty(stageHistory)}">No pipeline stage changes recorded.</p>
+                            <ul class="list-unstyled" th:if="${!#lists.isEmpty(stageHistory)}">
+                                <li th:each="action : ${stageHistory}" class="mb-2">
+                                    <span th:text="${action.action}">Pipeline stage changed</span>
+                                    <small class="text-muted" th:text="${#temporals.format(action.timestamp, 'yyyy-MM-dd HH:mm')}"></small>
+                                </li>
+                            </ul>
                         </div>
                     </div>
                 </div>

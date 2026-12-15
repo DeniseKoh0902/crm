@@ -7,10 +7,15 @@ import site.easy.to.build.crm.entity.Contract;
 import site.easy.to.build.crm.entity.Customer;
 
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface ContractRepository extends JpaRepository<Contract, Integer> {
     public Contract findByContractId(int contractId);
+
+    Optional<Contract> findByLead_LeadId(int leadId);
+
+    boolean existsByLead_LeadId(int leadId);
 
     public List<Contract> findByUserId(int userId);
 

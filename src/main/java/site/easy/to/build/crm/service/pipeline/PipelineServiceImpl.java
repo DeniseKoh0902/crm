@@ -10,6 +10,8 @@ import site.easy.to.build.crm.entity.LeadAction;
 import site.easy.to.build.crm.entity.PipelineStage;
 import site.easy.to.build.crm.entity.User;
 import site.easy.to.build.crm.repository.LeadActionRepository;
+import site.easy.to.build.crm.repository.LeadRepository;
+import site.easy.to.build.crm.service.contract.ContractService;
 import site.easy.to.build.crm.service.lead.LeadActionService;
 import site.easy.to.build.crm.service.lead.LeadService;
 
@@ -24,17 +26,26 @@ import java.util.Objects;
 public class PipelineServiceImpl implements PipelineService {
     private static final int ACTION_COLUMN_LIMIT = 255;
     private static final String STAGE_CHANGE_PREFIX = "Pipeline stage changed from ";
+    private static final String OUTCOME_CHANGE_PREFIX = "Outcome changed ";
+    private static final String LOST_REASON_UPDATE_PREFIX = "Lost reason updated: ";
+    private static final int LOST_REASON_MAX_LENGTH = 200;
 
     private final LeadService leadService;
     private final LeadActionService leadActionService;
     private final LeadActionRepository leadActionRepository;
+    private final LeadRepository leadRepository;
+    private final ContractService contractService;
 
     public PipelineServiceImpl(LeadService leadService,
                                LeadActionService leadActionService,
-                               LeadActionRepository leadActionRepository) {
+                               LeadActionRepository leadActionRepository,
+                               LeadRepository leadRepository,
+                               ContractService contractService) {
         this.leadService = leadService;
         this.leadActionService = leadActionService;
         this.leadActionRepository = leadActionRepository;
+        this.leadRepository = leadRepository;
+        this.contractService = contractService;
     }
 
     @Override
@@ -74,7 +85,10 @@ public class PipelineServiceImpl implements PipelineService {
     @Transactional
     public void moveLead(int leadId, String destinationStage, int userId, boolean manager) {
         PipelineStage nextStage = PipelineStage.fromValue(destinationStage);
-        Lead lead = getAuthorizedLead(leadId, userId, manager);
+        Lead lead = getAuthorizedLead(leadId, userId, manager, true);
+        if (nextStage == PipelineStage.WON || nextStage == PipelineStage.LOST) {
+            throw new IllegalArgumentException("Use the lead outcome controls to mark a lead WON or LOST");
+        }
         PipelineStage previousStage = lead.getPipelineStage();
         if (previousStage == null) {
             throw new IllegalStateException("Lead " + leadId
@@ -83,6 +97,9 @@ public class PipelineServiceImpl implements PipelineService {
         if (previousStage == nextStage) {
             return;
         }
+        if (nextStage != PipelineStage.WON && contractService.hasContractForLead(leadId)) {
+            throw new IllegalArgumentException("A lead linked to a contract must remain WON");
+        }
 
         String actionText = STAGE_CHANGE_PREFIX + previousStage.name() + " to " + nextStage.name();
         if (actionText.length() > ACTION_COLUMN_LIMIT) {
@@ -90,6 +107,9 @@ public class PipelineServiceImpl implements PipelineService {
         }
 
         lead.setPipelineStage(nextStage);
+        if (previousStage == PipelineStage.LOST) {
+            lead.setLostReason(null);
+        }
         leadService.save(lead);
 
         LeadAction action = new LeadAction();
@@ -100,17 +120,77 @@ public class PipelineServiceImpl implements PipelineService {
     }
 
     @Override
+    @Transactional
+    public void updateOutcome(int leadId, PipelineStage outcome, String lostReason, int userId, boolean manager) {
+        Lead lead = getAuthorizedLead(leadId, userId, manager, true);
+        if (outcome != PipelineStage.WON && outcome != PipelineStage.LOST) {
+            throw new IllegalArgumentException("Outcome must be WON or LOST");
+        }
+
+        String normalizedReason = null;
+        if (outcome == PipelineStage.LOST) {
+            normalizedReason = lostReason == null ? null : lostReason.trim();
+            if (normalizedReason == null || normalizedReason.isEmpty()) {
+                throw new IllegalArgumentException("A lost reason is required");
+            }
+            if (normalizedReason.length() > LOST_REASON_MAX_LENGTH) {
+                throw new IllegalArgumentException("Lost reason must be 200 characters or fewer");
+            }
+        }
+
+        PipelineStage previousStage = lead.getPipelineStage();
+        if (previousStage == null) {
+            throw new IllegalStateException("Lead " + leadId
+                    + " has no pipeline stage. Apply the pipeline migration before updating its outcome.");
+        }
+        if (previousStage == PipelineStage.WON
+                && outcome == PipelineStage.LOST
+                && contractService.findByLeadId(leadId) != null) {
+            throw new IllegalArgumentException("A lead linked to a contract must remain WON");
+        }
+        if (previousStage == outcome && Objects.equals(lead.getLostReason(), normalizedReason)) {
+            return;
+        }
+
+        String actionText;
+        if (previousStage == outcome && outcome == PipelineStage.LOST) {
+            actionText = LOST_REASON_UPDATE_PREFIX + normalizedReason;
+        } else {
+            actionText = OUTCOME_CHANGE_PREFIX + previousStage.name() + " -> " + outcome.name();
+            if (outcome == PipelineStage.LOST) {
+                actionText += "; reason: " + normalizedReason;
+            }
+        }
+        if (actionText.length() > ACTION_COLUMN_LIMIT) {
+            throw new IllegalArgumentException("Outcome history message exceeds the LeadAction column size");
+        }
+
+        lead.setPipelineStage(outcome);
+        lead.setLostReason(normalizedReason);
+        leadService.save(lead);
+        saveHistory(lead, actionText);
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public List<LeadAction> getStageHistory(int leadId, int userId, boolean manager) {
         getAuthorizedLead(leadId, userId, manager);
         return leadActionRepository.findByLead_LeadIdOrderByTimestampAscIdAsc(leadId).stream()
                 .filter(action -> action.getAction() != null
-                        && action.getAction().startsWith(STAGE_CHANGE_PREFIX))
+                        && (action.getAction().startsWith(STAGE_CHANGE_PREFIX)
+                        || action.getAction().startsWith(OUTCOME_CHANGE_PREFIX)
+                        || action.getAction().startsWith(LOST_REASON_UPDATE_PREFIX)))
                 .toList();
     }
 
     private Lead getAuthorizedLead(int leadId, int userId, boolean manager) {
-        Lead lead = leadService.findByLeadId(leadId);
+        return getAuthorizedLead(leadId, userId, manager, false);
+    }
+
+    private Lead getAuthorizedLead(int leadId, int userId, boolean manager, boolean lockForUpdate) {
+        Lead lead = lockForUpdate
+                ? leadRepository.findByLeadIdForUpdate(leadId)
+                : leadService.findByLeadId(leadId);
         if (lead == null) {
             throw new IllegalArgumentException("Lead not found");
         }
@@ -121,5 +201,13 @@ public class PipelineServiceImpl implements PipelineService {
             }
         }
         return lead;
+    }
+
+    private void saveHistory(Lead lead, String actionText) {
+        LeadAction action = new LeadAction();
+        action.setLead(lead);
+        action.setTimestamp(LocalDateTime.now());
+        action.setAction(actionText);
+        leadActionService.save(action);
     }
 }

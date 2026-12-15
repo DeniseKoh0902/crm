@@ -8,12 +8,14 @@ import jakarta.persistence.EntityManager;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.util.Pair;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.*;
 import site.easy.to.build.crm.cron.ContractExpirationChecker;
 import site.easy.to.build.crm.entity.*;
@@ -27,7 +29,6 @@ import site.easy.to.build.crm.service.contract.ContractService;
 import site.easy.to.build.crm.service.customer.CustomerService;
 import site.easy.to.build.crm.service.drive.GoogleDriveFileService;
 import site.easy.to.build.crm.service.file.FileService;
-import site.easy.to.build.crm.service.lead.LeadService;
 import site.easy.to.build.crm.service.settings.ContractEmailSettingsService;
 import site.easy.to.build.crm.service.user.UserService;
 import site.easy.to.build.crm.util.*;
@@ -53,8 +54,6 @@ public class ContractController {
 
     private final CustomerService customerService;
 
-    private final LeadService leadService;
-
     private final GoogleDriveApiService googleDriveApiService;
     private final FileUtil fileUtil;
     private final FileService fileService;
@@ -64,9 +63,14 @@ public class ContractController {
     private final ContractEmailSettingsService contractEmailSettingsService;
     private final GoogleGmailApiService googleGmailApiService;
 
+    @InitBinder("contract")
+    public void protectContractRelationships(WebDataBinder binder) {
+        binder.setDisallowedFields("lead", "lead.*", "customer", "customer.*", "user", "user.*");
+    }
+
     @Autowired
     public ContractController(ContractService contractService, AuthenticationUtils authenticationUtils, UserService userService,
-                              CustomerService customerService, LeadService leadService, GoogleDriveApiService googleDriveApiService,
+                              CustomerService customerService, GoogleDriveApiService googleDriveApiService,
                               FileUtil fileUtil, FileService fileService, GoogleDriveFileService googleDriveFileService,
                               ContractExpirationChecker contractExpirationChecker, EntityManager entityManager,
                               ContractEmailSettingsService contractEmailSettingsService,
@@ -75,7 +79,6 @@ public class ContractController {
         this.authenticationUtils = authenticationUtils;
         this.userService = userService;
         this.customerService = customerService;
-        this.leadService = leadService;
         this.googleDriveApiService = googleDriveApiService;
         this.fileUtil = fileUtil;
         this.fileService = fileService;
@@ -140,14 +143,29 @@ public class ContractController {
 
     @GetMapping("/create")
     public String showCreatingForm(Model model, @RequestParam(value = "leadId", required = false) Integer leadId, Authentication authentication) {
-
-        Lead lead = (leadId != null) ? leadService.findByLeadId(leadId) : null;
         List<Attachment> attachments = new ArrayList<>();
 
         int userId = authenticationUtils.getLoggedInUserId(authentication);
         User user = userService.findById(userId);
         if (user.isInactiveUser()) {
             return "error/account-inactive";
+        }
+        boolean manager = AuthorizationUtil.hasRole(authentication, "ROLE_MANAGER");
+        Lead lead = null;
+        Contract contract = new Contract();
+        if (leadId != null) {
+            try {
+                lead = contractService.findWonLeadForConversion(leadId, userId, manager);
+            } catch (AccessDeniedException exception) {
+                return "error/access-denied";
+            } catch (IllegalArgumentException exception) {
+                return "error/400";
+            }
+            Contract existingContract = contractService.findByLeadId(leadId);
+            if (existingContract != null) {
+                return "redirect:/employee/contract/show-details/" + existingContract.getContractId();
+            }
+            contract.setSubject(lead.getName());
         }
 
         List<Customer> customers;
@@ -174,17 +192,21 @@ public class ContractController {
 
         model.addAttribute("customers", customers);
         model.addAttribute("lead", lead);
+        model.addAttribute("conversionMode", lead != null);
+        model.addAttribute("conversionCustomer", lead == null ? null : lead.getCustomer());
         model.addAttribute("folders", folders);
         model.addAttribute("attachments", attachments);
         model.addAttribute("hasGoogleDriveAccess", hasGoogleDriveAccess);
-        model.addAttribute("contract", new Contract());
+        model.addAttribute("contract", contract);
 
         return "contract/create";
     }
 
     @PostMapping("/create")
-    public String createNewContract(@ModelAttribute("contract") @Validated Contract contract, BindingResult bindingResult, @RequestParam("customerId") int customerId,
-                                    @RequestParam("leadId") @Nullable Integer leadId, Authentication authentication, Model model,
+    public String createNewContract(@ModelAttribute("contract") @Validated Contract contract, BindingResult bindingResult,
+                                    @RequestParam(value = "customerId", required = false) Integer customerId,
+                                    @RequestParam(value = "leadId", required = false) @Nullable Integer leadId,
+                                    Authentication authentication, Model model,
                                     @RequestParam("allFiles") @Nullable String files, @RequestParam("folderId") @Nullable String folderId)
             throws IOException, GeneralSecurityException {
 
@@ -193,15 +215,34 @@ public class ContractController {
         if (employee.isInactiveUser()) {
             return "error/account-inactive";
         }
-        Customer customer = customerService.findByCustomerId(customerId);
-
-        if (customer == null || customer.getUser().getId() != userId && !AuthorizationUtil.hasRole(authentication, "ROLE_MANAGER")) {
-            return "error/500";
-        }
-
-        Lead lead = (leadId != null) ? leadService.findByLeadId(leadId) : null;
-        if (lead != null) {
-            contract.setLead(lead);
+        boolean manager = AuthorizationUtil.hasRole(authentication, "ROLE_MANAGER");
+        Lead lead = null;
+        Customer customer;
+        if (leadId != null) {
+            try {
+                lead = contractService.findWonLeadForConversion(leadId, userId, manager);
+            } catch (AccessDeniedException exception) {
+                return "error/access-denied";
+            } catch (IllegalArgumentException exception) {
+                return "error/400";
+            }
+            Contract existingContract = contractService.findByLeadId(leadId);
+            if (existingContract != null) {
+                return "redirect:/employee/contract/show-details/" + existingContract.getContractId();
+            }
+            customer = lead.getCustomer();
+            if (customer == null) {
+                return "error/400";
+            }
+        } else {
+            if (customerId == null) {
+                return "error/400";
+            }
+            customer = customerService.findByCustomerId(customerId);
+            if (customer == null || customer.getUser() == null
+                    || customer.getUser().getId() != userId && !manager) {
+                return "error/500";
+            }
         }
 
         if (bindingResult.hasErrors()) {
@@ -229,13 +270,13 @@ public class ContractController {
 
             model.addAttribute("customers", customers);
             model.addAttribute("lead", lead);
+            model.addAttribute("conversionMode", lead != null);
+            model.addAttribute("conversionCustomer", lead == null ? null : customer);
             model.addAttribute("folders", folders);
             model.addAttribute("attachments", attachments);
             model.addAttribute("hasGoogleDriveAccess", hasGoogleDriveAccess);
             return "contract/create";
         }
-        contract.setCustomer(customer);
-        contract.setUser(employee);
         contract.setGoogleDriveFolderId(folderId);
         contract.setCreatedAt(LocalDateTime.now());
 
@@ -254,7 +295,17 @@ public class ContractController {
             }
         }
 
-        Contract createdContract = contractService.save(contract);
+        Contract createdContract;
+        if (leadId != null) {
+            createdContract = contractService.convertWonLead(contract, leadId, employee, manager);
+            if (createdContract.getContractId() != 0 && createdContract != contract) {
+                return "redirect:/employee/contract/show-details/" + createdContract.getContractId();
+            }
+        } else {
+            contract.setCustomer(customer);
+            contract.setUser(employee);
+            createdContract = contractService.save(contract);
+        }
         fileUtil.saveFiles(allFiles, createdContract);
 
         if (contract.getGoogleDrive() != null) {
@@ -404,6 +455,7 @@ public class ContractController {
 
         contract.setUser(employee);
         contract.setCustomer(customer);
+        contract.setLead(originalContract.getLead());
         contract.setGoogleDriveFolderId(folderId);
 
         fileUtil.deleteOldFiles(oldFiles, contract);

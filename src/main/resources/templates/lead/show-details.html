@@ -66,6 +66,10 @@
             <!-- Start Page Content -->
             <!-- ============================================================== -->
             <div class="row">
+                <div class="col-12">
+                    <div class="alert alert-success" th:if="${successMessage}" th:text="${successMessage}"></div>
+                    <div class="alert alert-danger" th:if="${errorMessage}" th:text="${errorMessage}"></div>
+                </div>
                 <!-- Column -->
                 <!-- Column -->
                 <div class="col-lg-12">
@@ -84,15 +88,45 @@
                                 <div class="col-md-2 col-xs-6 b-r"> <strong>Status</strong>
                                     <br>
                                     <p class="text-muted" th:text="${lead.status}"></p>
+                                    <span class="badge badge-info">Lead Priority Score:
+                                        <span th:text="${lead.leadScore}">0</span>/100
+                                    </span>
                                 </div>
                                 <div class="col-md-2 col-xs-6 b-r"> <strong>Pipeline Stage</strong>
                                     <br>
                                     <p class="text-muted" th:text="${lead.pipelineStage}"></p>
+                                    <p class="text-muted" th:if="${lead.pipelineStage.name() == 'LOST'}">
+                                        Lost reason: <span th:text="${lead.lostReason}"></span>
+                                    </p>
                                 </div>
                                 <div class="col-md-4 col-xs-6"> <strong>Assigned Employee</strong>
                                     <br>
                                     <p class="text-muted" th:if="${lead.employee != null}" th:text="${lead.employee.username}"></p>
                                     <p class="text-muted" th:if="${lead.employee == null}">Unassigned</p>
+                                </div>
+                                <div class="col-md-12 m-t-15" th:if="${linkedContract == null}">
+                                    <form class="d-inline-block m-r-10" method="post"
+                                          th:action="@{/employee/pipeline/outcome/{id}(id=${lead.leadId})}">
+                                        <input type="hidden" name="outcome" value="WON">
+                                        <button type="submit" class="btn btn-success btn-sm">Mark as Won</button>
+                                    </form>
+                                    <form class="m-t-10" method="post"
+                                          th:action="@{/employee/pipeline/outcome/{id}(id=${lead.leadId})}">
+                                        <input type="hidden" name="outcome" value="LOST">
+                                        <div class="form-group">
+                                            <label th:for="|lost-reason-${lead.leadId}|">Lost reason</label>
+                                            <textarea class="form-control" name="lostReason" maxlength="200" rows="2"
+                                                      th:id="|lost-reason-${lead.leadId}|"
+                                                      th:text="${lead.lostReason}"></textarea>
+                                        </div>
+                                        <button type="submit" class="btn btn-secondary btn-sm">Mark as Lost</button>
+                                    </form>
+                                </div>
+                                <div class="col-md-12 m-t-15" th:if="${lead.pipelineStage.name() == 'WON'}">
+                                    <a class="btn btn-primary btn-sm" th:if="${linkedContract == null}"
+                                       th:href="@{/employee/contract/create(leadId=${lead.leadId})}">Create Contract</a>
+                                    <a class="btn btn-primary btn-sm" th:if="${linkedContract != null}"
+                                       th:href="@{/employee/contract/show-details/{id}(id=${linkedContract.contractId})}">View Contract</a>
                                 </div>
                                 <div class="col-md-12">
                                     <h4>
@@ -111,8 +145,8 @@
                                 </div>
                             </div>
                             <hr>
-                            <h4 class="card-title">Pipeline Stage History</h4>
-                            <p class="text-muted" th:if="${#lists.isEmpty(stageHistory)}">No pipeline stage changes recorded.</p>
+                            <h4 class="card-title">Pipeline and Outcome History</h4>
+                            <p class="text-muted" th:if="${#lists.isEmpty(stageHistory)}">No pipeline stage or outcome changes recorded.</p>
                             <ul class="list-unstyled" th:if="${!#lists.isEmpty(stageHistory)}">
                                 <li th:each="action : ${stageHistory}" class="mb-2">
                                     <span th:text="${action.action}">Pipeline stage changed</span>

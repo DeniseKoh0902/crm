@@ -30,6 +30,15 @@ public class Lead {
     @NotNull(message = "Pipeline stage is required")
     private PipelineStage pipelineStage = PipelineStage.NEW;
 
+    @Column(name = "lead_score", nullable = false)
+    private int leadScore;
+
+    @Column(name = "score_updated_at")
+    private LocalDateTime scoreUpdatedAt;
+
+    @Column(name = "lost_reason", length = 200)
+    private String lostReason;
+
     @Column(name = "phone")
     private String phone;
 
@@ -117,6 +126,30 @@ public class Lead {
 
     public void setPipelineStage(PipelineStage pipelineStage) {
         this.pipelineStage = pipelineStage;
+    }
+
+    public int getLeadScore() {
+        return leadScore;
+    }
+
+    public void setLeadScore(int leadScore) {
+        this.leadScore = leadScore;
+    }
+
+    public LocalDateTime getScoreUpdatedAt() {
+        return scoreUpdatedAt;
+    }
+
+    public void setScoreUpdatedAt(LocalDateTime scoreUpdatedAt) {
+        this.scoreUpdatedAt = scoreUpdatedAt;
+    }
+
+    public String getLostReason() {
+        return lostReason;
+    }
+
+    public void setLostReason(String lostReason) {
+        this.lostReason = lostReason;
     }
 
     @PrePersist

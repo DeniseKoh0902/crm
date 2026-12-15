@@ -4,9 +4,11 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import site.easy.to.build.crm.entity.Customer;
 import site.easy.to.build.crm.repository.LeadRepository;
 import site.easy.to.build.crm.entity.Lead;
+import site.easy.to.build.crm.service.lead.scoring.LeadScoringService;
 
 import java.util.List;
 
@@ -14,9 +16,11 @@ import java.util.List;
 public class LeadServiceImpl implements LeadService {
 
     private final LeadRepository leadRepository;
+    private final LeadScoringService leadScoringService;
 
-    public LeadServiceImpl(LeadRepository leadRepository) {
+    public LeadServiceImpl(LeadRepository leadRepository, LeadScoringService leadScoringService) {
         this.leadRepository = leadRepository;
+        this.leadScoringService = leadScoringService;
     }
 
     @Override
@@ -54,8 +58,11 @@ public class LeadServiceImpl implements LeadService {
         return leadRepository.findByMeetingId(meetingId);
     }
     @Override
+    @Transactional
     public Lead save(Lead lead) {
-        return leadRepository.save(lead);
+        Lead savedLead = leadRepository.save(lead);
+        leadScoringService.recalculate(savedLead);
+        return savedLead;
     }
 
     @Override

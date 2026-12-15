@@ -140,12 +140,19 @@
                                           th:errors="*{amount}"></span>
                                 </div>
 
-                                <label class="m-t-20" for="customerId">Customer:</label>
-                                <div class="input-group">
+                                <div th:if="${conversionMode}">
+                                    <input type="hidden" name="leadId" th:value="${lead.leadId}">
+                                    <label class="m-t-20">Customer:</label>
+                                    <p class="form-control-static" th:text="${conversionCustomer.name}">Customer</p>
+                                </div>
+                                <div th:unless="${conversionMode}">
+                                    <label class="m-t-20" for="customerId">Customer:</label>
+                                    <div class="input-group">
                                     <select name="customerId" id="customerId" class="form-control">
                                         <option th:each="customer : ${customers}" th:text="${customer.name}"
                                                 th:value="${customer.customerId}"></option>
                                     </select>
+                                    </div>
                                 </div>
 
                                 <label class="m-t-20" for="description">Description:</label>

@@ -14,5 +14,7 @@ public interface PipelineService {
 
     void moveLead(int leadId, String destinationStage, int userId, boolean manager);
 
+    void updateOutcome(int leadId, PipelineStage outcome, String lostReason, int userId, boolean manager);
+
     List<LeadAction> getStageHistory(int leadId, int userId, boolean manager);
 }

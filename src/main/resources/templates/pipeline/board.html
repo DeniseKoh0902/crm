@@ -31,11 +31,17 @@
                                     Assigned: <span th:text="${lead.employee.username}">Employee</span>
                                 </p>
                                 <p class="text-muted mb-2">Existing status: <span th:text="${lead.status}">status</span></p>
+                                <p class="mb-2">
+                                    <span class="badge badge-info">Lead Priority Score:
+                                        <span th:text="${lead.leadScore}">0</span>/100
+                                    </span>
+                                </p>
                                 <form th:action="@{/employee/pipeline/move/{id}(id=${lead.leadId})}" method="post">
                                     <input type="hidden" name="page" th:value="${currentPage}">
                                     <label class="sr-only" th:for="|stage-${lead.leadId}|">Move pipeline stage</label>
                                     <select class="form-control mb-2" name="stage" th:id="|stage-${lead.leadId}|">
-                                        <option th:each="option : ${stages}" th:value="${option}" th:text="${option}"
+                                        <option value="" disabled th:if="${outcomeStages.contains(lead.pipelineStage)}" selected>Choose a stage</option>
+                                        <option th:each="option : ${moveStages}" th:value="${option}" th:text="${option}"
                                                 th:selected="${option == lead.pipelineStage}"></option>
                                     </select>
                                     <button type="submit" class="btn btn-primary btn-sm">Save stage</button>

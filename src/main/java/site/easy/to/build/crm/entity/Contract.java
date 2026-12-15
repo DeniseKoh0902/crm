@@ -55,7 +55,7 @@ public class Contract {
     @Column(name = "google_drive_folder_id")
     private String googleDriveFolderId;
 
-    @ManyToOne(cascade = CascadeType.ALL)
+    @OneToOne
     @JoinColumn(name = "lead_id")
     private Lead lead;
 

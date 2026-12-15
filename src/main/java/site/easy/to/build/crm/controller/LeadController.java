@@ -26,6 +26,7 @@ import site.easy.to.build.crm.google.service.calendar.GoogleCalendarApiService;
 import site.easy.to.build.crm.google.service.drive.GoogleDriveApiService;
 import site.easy.to.build.crm.google.service.gmail.GoogleGmailApiService;
 import site.easy.to.build.crm.service.customer.CustomerService;
+import site.easy.to.build.crm.service.contract.ContractService;
 import site.easy.to.build.crm.service.drive.GoogleDriveFileService;
 import site.easy.to.build.crm.service.file.FileService;
 import site.easy.to.build.crm.service.lead.LeadActionService;
@@ -62,13 +63,14 @@ public class LeadController {
     private final LeadEmailSettingsService leadEmailSettingsService;
     private final GoogleGmailApiService googleGmailApiService;
     private final EntityManager entityManager;
+    private final ContractService contractService;
 
     @Autowired
     public LeadController(LeadService leadService, AuthenticationUtils authenticationUtils, UserService userService, CustomerService customerService,
                           LeadActionService leadActionService, GoogleCalendarApiService googleCalendarApiService, FileService fileService,
                           GoogleDriveApiService googleDriveApiService, GoogleDriveFileService googleDriveFileService, FileUtil fileUtil,
                           LeadEmailSettingsService leadEmailSettingsService, GoogleGmailApiService googleGmailApiService,
-                          EntityManager entityManager, PipelineService pipelineService) {
+                          EntityManager entityManager, PipelineService pipelineService, ContractService contractService) {
         this.leadService = leadService;
         this.authenticationUtils = authenticationUtils;
         this.userService = userService;
@@ -83,6 +85,7 @@ public class LeadController {
         this.leadEmailSettingsService = leadEmailSettingsService;
         this.googleGmailApiService = googleGmailApiService;
         this.entityManager = entityManager;
+        this.contractService = contractService;
     }
 
     @GetMapping("/show/{id}")
@@ -99,7 +102,8 @@ public class LeadController {
             return  "error/not-found";
         }
         User employee = lead.getEmployee();
-        if(!AuthorizationUtil.hasRole(authentication, "ROLE_MANAGER") && !AuthorizationUtil.checkIfUserAuthorized(employee,loggedInUser)) {
+        if (!AuthorizationUtil.hasRole(authentication, "ROLE_MANAGER")
+                && (employee == null || !AuthorizationUtil.checkIfUserAuthorized(employee, loggedInUser))) {
             return "error/access-denied";
         }
 
@@ -122,6 +126,7 @@ public class LeadController {
         }
 
         model.addAttribute("lead", lead);
+        model.addAttribute("linkedContract", contractService.findByLeadId(id));
         model.addAttribute("stageHistory", pipelineService.getStageHistory(
                 id, userId, AuthorizationUtil.hasRole(authentication, "ROLE_MANAGER")));
         model.addAttribute("event", eventDisplay);

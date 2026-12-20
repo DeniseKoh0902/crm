@@ -69,17 +69,17 @@ Why no shared Java code? Each module must show how *its* framework handles compo
 
 | Bundle | Contents | Owner |
 |---|---|---|
-| `launcher` | Felix start-up, bundle list, `config/` | Shared (infrastructure) |
-| `persistence` | DataSource, transactions, database-name guard | Shared |
-| `security` | Users, roles, login, `AuthFilter`, `CurrentUser` | Shared; user/role functions belong to M1 |
-| `web` | Template rendering, layout, static resources | Shared |
+| `launcher` | Felix start-up, bundle list, `config/` | Shared (infrastructure, G15) |
+| `persistence` | DataSource, transactions, database-name guard | Shared (G15) |
+| `security` | Users, roles, login, `AuthFilter`, `CurrentUser` | Shared (G15); user/role functions belong to M1 |
+| `web` | Template rendering, layout, static resources | Shared (G15) |
 | `customer` | M1 Customer and User Management | Denise Koh Wei Sin |
 | `pipeline` | M2 Sales Pipeline (leads, board, scoring, forecast) | Shaif Ahmad Bin Tufail Ahmad |
 | `support` | M3 Customer Support (tickets, SLA, survey, knowledge base) | Shahir Izzat Danial Bin Mohd Aziz Shah |
 | `contract` | M4 Contract Management | Xie Jia |
 | `campaign` | M5 Marketing Campaign | Tan Yi Tong |
 | `google-*` | Gmail, Drive, Calendar | **PENDING LECTURER CONFIRMATION (L1)** |
-| `integration-tests` | Tests against `crm_osgi_test` | Shared |
+| `integration-tests` | Tests against `crm_osgi_test` | Shared harness (G15); module tests by each owner |
 
 Only `persistence`, `security`, `web`, `pipeline`, `launcher` and `integration-tests` have placeholder folders today. The module bundles are created when their owners start work. The names are proposals; the owner of a bundle may rename it.
 

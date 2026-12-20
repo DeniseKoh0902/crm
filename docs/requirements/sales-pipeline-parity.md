@@ -184,6 +184,10 @@ Contract-linked test cases in detail:
 
 ## Proposed corrections (approval pending)
 
-- P1: editing a lead preserves `lost_reason` (audit D1).
-- P2: CL-1 and CL-2 as above (audit issue 5).
-- P3: detect customer phone/email changes by comparing the old values before saving (audit N4).
+IDs SPF-1…SPF-3. They are called SPF rather than P so they are not confused with the OSGi proof-of-concept tasks P1–P10.
+
+- SPF-1: editing a lead preserves `lost_reason` (audit D1).
+- SPF-2: CL-1 and CL-2 as above, plus the CL-7 labels (audit issue 5).
+- SPF-3: detect customer phone/email changes by comparing the old values before saving (audit N4). This changes `CustomerServiceImpl`, an M1 file, so it is agreed with the M1 owner first.
+
+Scope for the module owner: `my-sales-pipeline-scope.md`.

@@ -1,6 +1,6 @@
 # Shared seed data (placeholder)
 
-Not created yet — OSGi proof-of-concept task P4.
+Not created yet — OSGi proof-of-concept task P4. Shared data, owned by the group (decision G15); each module owner supplies the rows their module needs.
 
 Planned: one fictional SQL script usable for `crm_springboot_dev`, `crm_osgi_dev` and the two
 `_test` databases, containing users for each role (manager, two employees, one customer), about

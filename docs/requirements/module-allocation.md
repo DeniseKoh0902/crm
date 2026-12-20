@@ -44,6 +44,8 @@ the lecturer's later instruction that the same complete application must be buil
 
 ## M2 — Sales Pipeline (Shaif Ahmad Bin Tufail Ahmad, 24067901)
 
+Owner's personal scope, dependencies and plan: `my-sales-pipeline-scope.md`. Detailed rules: `sales-pipeline-parity.md`.
+
 | Kind | Functionality | Use cases |
 |---|---|---|
 | Existing | Lead CRUD; lead status; lead assignment; lead action history | M2-UC07 … M2-UC09 |

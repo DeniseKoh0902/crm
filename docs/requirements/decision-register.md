@@ -35,6 +35,7 @@ Status as of Phase 4.4 (module requirements), 2026-12-21. Update this file throu
 | G12 | Sales forecast (M2-UC06) data source: no estimated-value or close-date field exists | Option A: new nullable `estimated_value` and `expected_close_date` on `trigger_lead` (migration 005); forecast = Σ value × score / 100 over open stages | Option B (contract amount) is not a forecast; option C changes the report's requirement |
 | G13 | Email delivery for scheduled jobs (M3 SLA/escalation, M4 alerts, M5 campaigns): the existing CRM sends only through the logged-in user's Gmail OAuth token, which a background job does not have | Group to choose (e.g. a stored service-account/SMTP sender, or in-app notifications), also depends on L1 | Scheduled sends cannot work as written |
 | G14 | Confirm the task distribution (report p5 says "proposed, to be confirmed") and name the group leader ("[fill in]") | Group to confirm | Ownership in all documents is provisional |
+| G15 | Owner of the shared OSGi infrastructure (launcher, persistence, security, web, seed data, integration-test harness) and the interfaces modules depend on (`DataSource`/`TransactionRunner`, `AuthService`/`CurrentUser`/`AuthFilter`, `TemplateRenderer`) | Group leader assigns an owner; interfaces agreed before module bundles depend on them | Members build competing infrastructure; module bundles cannot run end to end |
 
 ## Questions for the lecturer
 
@@ -46,7 +47,7 @@ Status as of Phase 4.4 (module requirements), 2026-12-21. Update this file throu
 
 ## Missing information
 
-- Confirmed task distribution and group leader (G14), repository owner/reviewers (G6), data owner (G10), owner of unassigned inherited functions (G11).
+- Confirmed task distribution and group leader (G14), repository owner/reviewers (G6), data owner (G10), owner of unassigned inherited functions (G11), owner of the shared OSGi infrastructure (G15).
 - Forecast data source (G12) and scheduled email channel (G13).
 - Lecturer answers L1–L3. The report's statement that Google integration is "optional, and is not assessed" is not a lecturer confirmation.
 - Submission and presentation dates.
@@ -55,19 +56,19 @@ Status as of Phase 4.4 (module requirements), 2026-12-21. Update this file throu
 
 ## Known inherited defects (Phase 4.1 audit, Spring Boot code)
 
-Other documents refer to these IDs. They are fixed in both applications once G9 is approved (roadmap R3, R8).
+Other documents refer to these IDs. They are fixed in both applications once G9 is approved (roadmap R3, R8), **by the owner of the affected module**. The owner column is a proposal based on `module-allocation.md` and is subject to G14.
 
-| ID | Defect |
-|---|---|
-| S1 (N1) | Customer portal detail views do not check that the record belongs to the logged-in customer |
-| S2 | Lead update does not check ownership |
-| S3 | Contract update allows an employee to take over another employee's contract |
-| S4 (N2) | Customer profile form accepts a tampered `customerId` |
-| S5 | The `customer-contracts` listing is not restricted |
-| D1 | Editing a lead erases `lost_reason` |
-| D2 | A contract's customer can differ from its lead's customer (diagnostic Q2) |
-| D3 | Legacy contract-linked leads not in stage WON (diagnostic Q1; CL-4…CL-6) |
-| D4 | Deleting a lead that has a contract fails with a database error |
-| D5 (N4) | The customer-change score refresh hook is probably ineffective with a real JPA merge |
-| D6 | Possible NullPointerException in `LeadController` (lines ~256 and ~478) |
-| D7 (N3) | `meetingId` may be cleared when a lead is edited |
+| ID | Defect | Proposed owner |
+|---|---|---|
+| S1 (N1) | Customer portal detail views do not check that the record belongs to the logged-in customer | M3/M4 for their portal pages; customer portal shell per G11 |
+| S2 | Lead update does not check ownership | M2 |
+| S3 | Contract update allows an employee to take over another employee's contract | M4 |
+| S4 (N2) | Customer profile form accepts a tampered `customerId` | M1 |
+| S5 | The `customer-contracts` listing is not restricted | M4 |
+| D1 | Editing a lead erases `lost_reason` | M2 |
+| D2 | A contract's customer can differ from its lead's customer (diagnostic Q2) | M2 + M4 (conversion path) |
+| D3 | Legacy contract-linked leads not in stage WON (diagnostic Q1; CL-4…CL-6) | M2 (data owner per G10) |
+| D4 | Deleting a lead that has a contract fails with a database error | M2 (lead delete) with M4 |
+| D5 (N4) | The customer-change score refresh hook is probably ineffective with a real JPA merge | M2, agreed with M1 (`CustomerServiceImpl`) |
+| D6 | Possible NullPointerException in `LeadController` (lines ~256 and ~478) | M2 |
+| D7 (N3) | `meetingId` may be cleared when a lead is edited | M2 |

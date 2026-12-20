@@ -1,6 +1,7 @@
 # persistence (planned bundle: crm-osgi-persistence)
 
 Not implemented yet - placeholder for OSGi PoC task P3.
+**Shared infrastructure, owned by the group (owner and interfaces: decision G15 in `docs/requirements/decision-register.md`).** Not part of any single module.
 
 - DS component `DataSourceComponent`: requires Configuration Admin PID `crm.datasource`
   (url, plus the *names* of the environment variables holding user and password, e.g. SQL_NAME / SQL_PASSWORD).

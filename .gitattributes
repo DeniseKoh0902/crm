@@ -2,4 +2,4 @@
 *.svg linguist-vendored
 *.html linguist-vendored
 *.css linguist-vendored
-/src/main/resources/static/js/library/*.js linguist-vendored
+/spring-boot-app/src/main/resources/static/js/library/*.js linguist-vendored

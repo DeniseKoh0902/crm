@@ -1,0 +1,42 @@
+NOTICE — origin, attribution and licensing status
+===================================================
+
+1. Original CRM application
+---------------------------
+The Spring Boot CRM in `spring-boot-app/` is derived from the open-source project
+
+    wp-ahmed/crm   https://github.com/wp-ahmed/crm
+
+Its Git history is preserved in this repository: 405 commits authored as "Ahmed" and
+20 commits authored as "Ahmed Samir". The group obtained the code through the fork chain
+wp-ahmed/crm -> NA-Anthony/crm -> DeniseKoh0902/crm (source branch feature/sales-pipeline,
+commit 4f5de9450426c5d5ae8f32d5c82d60c9a69f0dda).
+
+The original README is preserved unchanged as `spring-boot-app/README.md`.
+
+2. Licensing status (verified 2026-12-21)
+-----------------------------------------
+The original README states: "This project is licensed under the MIT License."
+However, no LICENSE file exists in wp-ahmed/crm, NA-Anthony/crm or DeniseKoh0902/crm, and the
+GitHub API reports no detected licence for wp-ahmed/crm. No licence text, copyright line or
+year is available to reproduce.
+
+Therefore this repository does NOT add a LICENSE file and does not assert any licence on the
+original author's behalf. The statement in the original README is retained as written.
+Until the original author's licence text is confirmed, inherited code is used with attribution
+for this university coursework only.
+
+Third-party front-end libraries under `spring-boot-app/src/main/resources/static/` keep the
+licences stated in their own files.
+
+3. Work added by the WIF3006 group
+----------------------------------
+- Sales Pipeline module (pipeline board, stage transitions, history, lead priority scoring,
+  WON/LOST outcomes, contract conversion), database migrations 001-004 and their README,
+  and the standalone OSGi example now in `examples/osgi-pipeline-demo/`
+  (commits 1b768c2 and 4f5de94).
+- The repository restructuring, database-safety changes, documentation and the separate
+  OSGi implementation in `osgi-app/` (from Phase 4.3 onwards).
+
+The OSGi application in `osgi-app/` is a separate implementation; it does not reuse the
+original Spring code.

@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!--
+      Parent build for the OSGi implementation of the CRM (Apache Felix).
+      SKELETON ONLY: no bundles are implemented yet. Modules are added one by one
+      during the OSGi proof of concept (see docs/requirements/osgi-proof-of-concept.md):
+
+        persistence        DataSource + TransactionRunner (Configuration Admin)
+        security           login, session, roles, BCrypt
+        web                HTTP Whiteboard base, TemplateRenderer, static resources
+        pipeline           Sales Pipeline bundle (exports ...pipeline.api only)
+        launcher           Felix runtime, bundle list, config/
+        integration-tests  Felix integration tests against crm_osgi_test
+
+      Runtime bundle versions (Felix SCR, Configuration Admin, FileInstall, HTTP Jetty,
+      Log, Gogo) are pinned in PoC task P1, not here.
+    -->
+    <groupId>site.easy.to.build.crm.osgi</groupId>
+    <artifactId>crm-osgi-app</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+    <packaging>pom</packaging>
+    <name>CRM - OSGi implementation (parent)</name>
+
+    <modules>
+        <!-- Added during the proof of concept. -->
+    </modules>
+
+    <properties>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <maven.compiler.release>17</maven.compiler.release>
+        <!-- Same versions as examples/osgi-pipeline-demo. -->
+        <osgi.core.version>8.0.0</osgi.core.version>
+        <felix.version>8.1.0</felix.version>
+        <bundle.plugin.version>6.2.0</bundle.plugin.version>
+        <junit.version>5.10.2</junit.version>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>org.osgi</groupId>
+                <artifactId>osgi.core</artifactId>
+                <version>${osgi.core.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.felix</groupId>
+                <artifactId>org.apache.felix.framework</artifactId>
+                <version>${felix.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.junit.jupiter</groupId>
+                <artifactId>junit-jupiter</artifactId>
+                <version>${junit.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>org.apache.felix</groupId>
+                    <artifactId>maven-bundle-plugin</artifactId>
+                    <version>${bundle.plugin.version}</version>
+                    <extensions>true</extensions>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-compiler-plugin</artifactId>
+                    <version>3.13.0</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-surefire-plugin</artifactId>
+                    <version>3.2.5</version>
+                    <configuration>
+                        <useModulePath>false</useModulePath>
+                    </configuration>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+    </build>
+</project>

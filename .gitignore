@@ -31,3 +31,14 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### WIF3006 repository additions ###
+# Felix runtime cache and local OSGi configuration that may contain credentials
+felix-cache/
+**/config/local/
+*.local.cfg
+# Local environment files (credentials)
+.env
+*.env
+# Local IDE tooling folders
+.github/modernize/

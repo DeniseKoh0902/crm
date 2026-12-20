@@ -11,7 +11,7 @@ prerequisites:
 3. `003-add-lead-lost-reason.sql`
 4. `004-unique-contract-lead.sql`
 
-For a fresh database, `src/main/resources/schema.sql` already creates all
+For a fresh database, `database/schema/schema.sql` (identical to `spring-boot-app/src/main/resources/schema.sql`) already creates all
 Phase 1–3 columns and the unique contract-to-lead index; do not apply migrations
 on top of that schema.
 
@@ -26,7 +26,7 @@ The new non-null column defaults all existing records to `NEW`; the existing
 `status` values and all other columns remain untouched. Do not run this against
 a shared database without the group's database owner coordinating the change.
 
-For a fresh database, `src/main/resources/schema.sql` creates
+For a fresh database, `database/schema/schema.sql` (identical to `spring-boot-app/src/main/resources/schema.sql`) creates
 `trigger_lead.pipeline_stage` directly, so do not also apply this migration.
 
 The stage values in `PipelineStage` are provisional and require group approval.

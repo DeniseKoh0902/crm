@@ -36,8 +36,8 @@ Built as the first slice of `osgi-app/` with the final bundle names.
 | AC11 | Failure to write history rolls back the stage update |
 | AC12 | App and tests refuse a database named `crm`; all tests use `crm_osgi_test` |
 | AC13 | Unit and integration tests cover all automated criteria |
-| AC14 | Contract-linked leads: moves of the converted WON lead and the legacy NEW lead are refused with the CL-2 message and no DB change (T5a, T5b); current-stage request writes no history (T5c); "Contract linked" label, no move controls; legacy lead also shows "pending data-owner review" (L2) |
-| AC15 | After startup, bundle restart and the test run, the legacy lead's `pipeline_stage` is still `NEW` (L1, CL-4) |
+| AC14 | Contract-linked leads: moves of the converted WON lead and the legacy NEW lead are refused with the CL-2 message and no DB change (T5a, T5b); current-stage request writes no history (T5c); "Contract linked" label, no move controls; legacy lead also shows "pending data-owner review" (LEG-2) |
+| AC15 | After startup, bundle restart and the test run, the legacy lead's `pipeline_stage` is still `NEW` (LEG-1, CL-4) |
 | AC16 | Demo script of about 5 minutes written and rehearsed |
 
 Outcome rules (CL-1, T9a–d) belong to the next slice (SP3) together with the matching Spring fix.

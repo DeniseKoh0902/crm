@@ -61,14 +61,15 @@ Other documents refer to these IDs. They are fixed in both applications once G9 
 | ID | Defect | Proposed owner |
 |---|---|---|
 | S1 (N1) | Customer portal detail views do not check that the record belongs to the logged-in customer | M3/M4 for their portal pages; customer portal shell per G11 |
-| S2 | Lead update does not check ownership | M2 |
+| S2 | Lead update does not check ownership | M2 — **fixed in Spring Boot, Phase 4.5** |
 | S3 | Contract update allows an employee to take over another employee's contract | M4 |
 | S4 (N2) | Customer profile form accepts a tampered `customerId` | M1 |
 | S5 | The `customer-contracts` listing is not restricted | M4 |
-| D1 | Editing a lead erases `lost_reason` | M2 |
+| D1 | Editing a lead erases `lost_reason` | M2 — **fixed in Spring Boot, Phase 4.5** |
 | D2 | A contract's customer can differ from its lead's customer (diagnostic Q2) | M2 + M4 (conversion path) |
 | D3 | Legacy contract-linked leads not in stage WON (diagnostic Q1; CL-4…CL-6) | M2 (data owner per G10) |
-| D4 | Deleting a lead that has a contract fails with a database error | M2 (lead delete) with M4 |
+| D4 | Deleting a lead that has a contract fails with a database error | M2 — **Spring Boot now refuses the delete with a message (Phase 4.5)** |
 | D5 (N4) | The customer-change score refresh hook is probably ineffective with a real JPA merge | M2, agreed with M1 (`CustomerServiceImpl`) |
-| D6 | Possible NullPointerException in `LeadController` (lines ~256 and ~478) | M2 |
-| D7 (N3) | `meetingId` may be cleared when a lead is edited | M2 |
+| D6 | Possible NullPointerException in `LeadController` (lines ~256 and ~478) | M2 — **fixed in Spring Boot, Phase 4.5** |
+| D7 (N3) | `meetingId` may be cleared when a lead is edited | M2 — **confirmed and fixed in Spring Boot, Phase 4.5** |
+| D8 | Lead edit with a validation error throws a NullPointerException for employees (form-bound lead has no manager) | M2 — **found and fixed in Phase 4.5** |

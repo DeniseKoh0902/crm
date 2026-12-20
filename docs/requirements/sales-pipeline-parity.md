@@ -113,14 +113,16 @@ These rules apply **identically in Spring Boot and OSGi**.
 | CL-7 | The UI shows "Contract linked" and hides the move/LOST controls. Legacy records also show "Legacy stage — pending data-owner review". The server enforces CL-1 and CL-2 whatever the UI shows. |
 | CL-8 | **OPEN — decision G7, not yet approved.** May a *legacy* record be marked WON through the outcome control? Recommended: **no** (locked until reconciliation). Alternative: allow it, with a history entry (the current Spring behaviour). |
 
-**Current Spring code compared with these rules** (to be fixed in a later PR):
+**Spring Boot status (Phase 4.5, uncommitted on `feature/sales-pipeline`):**
 
-| Rule | Current behaviour | Change |
+| Rule | Spring Boot behaviour | Tests |
 |---|---|---|
-| CL-1 | Blocks LOST only when the lead is already WON (`PipelineServiceImpl`, line ~146) | Block whenever a contract exists |
-| CL-2 | Already refuses all moves (line ~100), but the message says "must remain WON" | Message only |
-| CL-7 | Controls are not hidden | Template change |
-| CL-8 | Allows WON | Depends on G7 |
+| CL-1 | LOST is refused for every contract-linked lead, whatever its stage, with the CL-1 message | T9a, T9d (`PipelineServiceImplTest`) |
+| CL-2 | Every ordinary move is refused with the CL-2 message; a current-stage request is checked first and changes nothing | T5a, T5b, T5c |
+| CL-3 | Conversion only from WON (`ContractServiceImpl`, unchanged) | SP7 tests (`ContractServiceImplTest`, `ContractControllerConversionTest`) |
+| CL-4 | No code changes stages automatically (scoring and the scheduler only write scores) | Not automated yet (LEG-1 needs a real test database) |
+| CL-7 | Board and lead details show "Contract linked" and, for non-WON leads, "Legacy stage — pending data-owner review"; board move controls hidden; details outcome controls hidden | LEG-2 (`PipelineControllerSecurityTest`, `LeadDetailsScoreDisplayTest`) |
+| CL-8 | **Unchanged, pending G7:** the service still allows a legacy lead to be marked WON (the UI does not offer the control) | T9c records the current behaviour |
 
 ## SP8 — Sales forecast (M2-UC06): missing data requirement
 

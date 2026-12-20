@@ -64,6 +64,7 @@ public class PipelineController {
                 .toList());
         model.addAttribute("outcomeStages", List.of(PipelineStage.WON, PipelineStage.LOST));
         model.addAttribute("leadsByStage", board.leadsByStage());
+        model.addAttribute("contractLinkedLeadIds", board.contractLinkedLeadIds());
         model.addAttribute("currentPage", requestedPage);
         model.addAttribute("totalPages", leadPage.getTotalPages());
         model.addAttribute("hasPrevious", leadPage.hasPrevious());

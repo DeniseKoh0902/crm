@@ -18,9 +18,11 @@ import site.easy.to.build.crm.service.lead.LeadService;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 @Service
 public class PipelineServiceImpl implements PipelineService {
@@ -29,6 +31,8 @@ public class PipelineServiceImpl implements PipelineService {
     private static final String OUTCOME_CHANGE_PREFIX = "Outcome changed ";
     private static final String LOST_REASON_UPDATE_PREFIX = "Lost reason updated: ";
     private static final int LOST_REASON_MAX_LENGTH = 200;
+    static final String CONTRACT_LINKED_NO_STAGE_CHANGE = "A lead linked to a contract cannot change pipeline stage.";
+    static final String CONTRACT_LINKED_NO_LOST = "A lead linked to a contract cannot be marked LOST.";
 
     private final LeadService leadService;
     private final LeadActionService leadActionService;
@@ -59,7 +63,13 @@ public class PipelineServiceImpl implements PipelineService {
         for (PipelineStage stage : PipelineStage.values()) {
             board.put(stage, new ArrayList<>());
         }
+        // CL-7: the board labels contract-linked leads and hides their move controls.
+        // One lookup per visible lead (at most one page) through the M4 ContractService interface.
+        Set<Integer> contractLinkedLeadIds = new HashSet<>();
         for (Lead lead : visibleLeads.getContent()) {
+            if (contractService.hasContractForLead(lead.getLeadId())) {
+                contractLinkedLeadIds.add(lead.getLeadId());
+            }
             PipelineStage stage = lead.getPipelineStage();
             if (stage == null) {
                 throw new IllegalStateException("Lead " + lead.getLeadId()
@@ -67,7 +77,7 @@ public class PipelineServiceImpl implements PipelineService {
             }
             board.get(stage).add(lead);
         }
-        return new PipelineBoard(visibleLeads, board);
+        return new PipelineBoard(visibleLeads, board, Set.copyOf(contractLinkedLeadIds));
     }
 
     @Override
@@ -97,8 +107,9 @@ public class PipelineServiceImpl implements PipelineService {
         if (previousStage == nextStage) {
             return;
         }
-        if (nextStage != PipelineStage.WON && contractService.hasContractForLead(leadId)) {
-            throw new IllegalArgumentException("A lead linked to a contract must remain WON");
+        // CL-2: no ordinary stage transition for a contract-linked lead (converted or legacy).
+        if (contractService.hasContractForLead(leadId)) {
+            throw new IllegalArgumentException(CONTRACT_LINKED_NO_STAGE_CHANGE);
         }
 
         String actionText = STAGE_CHANGE_PREFIX + previousStage.name() + " to " + nextStage.name();
@@ -143,10 +154,10 @@ public class PipelineServiceImpl implements PipelineService {
             throw new IllegalStateException("Lead " + leadId
                     + " has no pipeline stage. Apply the pipeline migration before updating its outcome.");
         }
-        if (previousStage == PipelineStage.WON
-                && outcome == PipelineStage.LOST
-                && contractService.findByLeadId(leadId) != null) {
-            throw new IllegalArgumentException("A lead linked to a contract must remain WON");
+        // CL-1: a contract-linked lead can never be marked LOST, whatever its current stage.
+        // CL-8 (marking a legacy contract-linked lead WON) is pending decision G7 and is left unchanged.
+        if (outcome == PipelineStage.LOST && contractService.findByLeadId(leadId) != null) {
+            throw new IllegalArgumentException(CONTRACT_LINKED_NO_LOST);
         }
         if (previousStage == outcome && Objects.equals(lead.getLostReason(), normalizedReason)) {
             return;

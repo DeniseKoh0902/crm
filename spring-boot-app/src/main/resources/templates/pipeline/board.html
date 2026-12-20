@@ -22,7 +22,8 @@
                         <div class="card-body">
                             <h4 class="card-title" th:text="${stage}">NEW</h4>
                             <p class="text-muted" th:if="${#lists.isEmpty(leadsByStage.get(stage))}">No leads in this stage.</p>
-                            <article class="border rounded p-3 mb-3" th:each="lead : ${leadsByStage.get(stage)}">
+                            <article class="border rounded p-3 mb-3" th:each="lead : ${leadsByStage.get(stage)}"
+                                     th:with="contractLinked=${contractLinkedLeadIds != null and contractLinkedLeadIds.contains(lead.leadId)}">
                                 <h5><a th:href="@{/employee/lead/show/{id}(id=${lead.leadId})}" th:text="${lead.name}">Lead</a></h5>
                                 <p class="mb-1" th:if="${lead.customer != null}">
                                     Customer: <span th:text="${lead.customer.name}">Customer</span>
@@ -36,7 +37,12 @@
                                         <span th:text="${lead.leadScore}">0</span>/100
                                     </span>
                                 </p>
-                                <form th:action="@{/employee/pipeline/move/{id}(id=${lead.leadId})}" method="post">
+                                <p class="mb-2" th:if="${contractLinked}">
+                                    <span class="badge badge-success contract-linked-label">Contract linked</span>
+                                    <span class="badge badge-warning legacy-review-label"
+                                          th:if="${lead.pipelineStage.name() != 'WON'}">Legacy stage — pending data-owner review</span>
+                                </p>
+                                <form th:unless="${contractLinked}" th:action="@{/employee/pipeline/move/{id}(id=${lead.leadId})}" method="post">
                                     <input type="hidden" name="page" th:value="${currentPage}">
                                     <label class="sr-only" th:for="|stage-${lead.leadId}|">Move pipeline stage</label>
                                     <select class="form-control mb-2" name="stage" th:id="|stage-${lead.leadId}|">

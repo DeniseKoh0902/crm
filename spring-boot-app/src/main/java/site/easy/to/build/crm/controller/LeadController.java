@@ -253,7 +253,9 @@ public class LeadController {
         }
 
         User employee = lead.getEmployee();
-        if(!AuthorizationUtil.checkIfUserAuthorized(employee,loggedInUser) && !AuthorizationUtil.hasRole(authentication,"ROLE_MANAGER")) {
+        // D6: an unassigned lead is visible to managers only (no NullPointerException for employees).
+        if(!AuthorizationUtil.hasRole(authentication,"ROLE_MANAGER")
+                && (employee == null || !AuthorizationUtil.checkIfUserAuthorized(employee,loggedInUser))) {
             return "error/access-denied";
         }
 
@@ -328,6 +330,12 @@ public class LeadController {
             return "error/500";
         }
 
+        // S2: an employee may update only a lead currently assigned to them (managers may update any lead).
+        if(!AuthorizationUtil.hasRole(authentication, "ROLE_MANAGER")
+                && (currLead.getEmployee() == null || !AuthorizationUtil.checkIfUserAuthorized(currLead.getEmployee(), loggedInUser))) {
+            return "error/access-denied";
+        }
+
         User manager = currLead.getManager();
         User employee = userService.findById(employeeId);
         Customer customer = customerService.findByCustomerId(customerId);
@@ -362,8 +370,8 @@ public class LeadController {
                 employees.add(loggedInUser);
                 //In case Employee's manager assign lead for the employee with a customer that's not created by this employee
                 //As a result of that the employee mustn't change the customer
-                if(!Objects.equals(employee.getId(), lead.getManager().getId())) {
-                    customers.add(lead.getCustomer());
+                if(!Objects.equals(employee.getId(), currLead.getManager().getId())) {
+                    customers.add(currLead.getCustomer());
                 } else {
                     customers = customerService.findByUserId(loggedInUser.getId());
                 }
@@ -429,6 +437,9 @@ public class LeadController {
         lead.setCreatedAt(originalLead.getCreatedAt());
         // Pipeline stage changes must go through PipelineService so they are logged.
         lead.setPipelineStage(prevLead.getPipelineStage());
+        // D1, D7: the edit form has no lost-reason or meeting fields; keep the stored values.
+        lead.setLostReason(prevLead.getLostReason());
+        lead.setMeetingId(prevLead.getMeetingId());
         fileUtil.deleteOldFiles(oldFiles, lead);
         if (!(authentication instanceof UsernamePasswordAuthenticationToken) && googleDriveFileService != null) {
             fileUtil.deleteGoogleDriveFiles(oldGoogleDriveFiles, authentication);
@@ -466,8 +477,12 @@ public class LeadController {
     }
 
     @PostMapping("/delete/{id}")
-    public String deleteLead(@PathVariable("id") int id, Authentication authentication) {
+    public String deleteLead(@PathVariable("id") int id, Authentication authentication,
+                             org.springframework.web.servlet.mvc.support.RedirectAttributes redirectAttributes) {
         Lead lead = leadService.findByLeadId(id);
+        if(lead == null) {
+            return "error/not-found";
+        }
 
         User employee = lead.getEmployee();
         int userId = authenticationUtils.getLoggedInUserId(authentication);
@@ -475,8 +490,14 @@ public class LeadController {
         if(loggedInUser.isInactiveUser()) {
             return "error/account-inactive";
         }
-        if(!AuthorizationUtil.checkIfUserAuthorized(employee,loggedInUser)) {
+        // D6: unchanged rule (only the assigned employee deletes), without a NullPointerException for unassigned leads.
+        if(employee == null || !AuthorizationUtil.checkIfUserAuthorized(employee,loggedInUser)) {
             return "error/access-denied";
+        }
+        // D4: a lead referenced by a contract cannot be deleted (previously a database foreign-key error).
+        if(contractService.hasContractForLead(id)) {
+            redirectAttributes.addFlashAttribute("errorMessage", "A lead linked to a contract cannot be deleted.");
+            return "redirect:/employee/lead/show/" + id;
         }
 
         leadService.delete(lead);

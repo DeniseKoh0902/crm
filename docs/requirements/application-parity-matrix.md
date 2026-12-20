@@ -42,12 +42,12 @@ Evidence:
 | ID | Existing CRM functionality | Proposed change | Spring Boot | OSGi | Spring tests | OSGi tests | Outstanding work |
 |---|---|---|---|---|---|---|---|
 | M2-UC01 Lead priority score | None | New | IMPLEMENTED (calculation); refresh PARTIALLY, see below | NOT IMPLEMENTED | IMPLEMENTED (mock-based) | NOT IMPLEMENTED | Fix N4; real-DB test SP6-T4; OSGi port |
-| M2-UC02 Pipeline board | Lead status only | Modified | IMPLEMENTED | NOT IMPLEMENTED | IMPLEMENTED | NOT IMPLEMENTED | CL-7 labels; OSGi PoC (P7) |
-| M2-UC03 Move between stages | None | Modified | IMPLEMENTED (CL-2 enforced; message wording outdated) | NOT IMPLEMENTED | IMPLEMENTED | NOT IMPLEMENTED | CL-2 message; OSGi PoC (P7) |
-| M2-UC04 WON/LOST with reason | None | New | PARTIALLY IMPLEMENTED (CL-1 gap; lost reason erased on lead edit, D1) | NOT IMPLEMENTED | IMPLEMENTED (current rules only) | NOT IMPLEMENTED | CL-1, D1, CL-8 (G7); OSGi port |
+| M2-UC02 Pipeline board | Lead status only | Modified | IMPLEMENTED (CL-7 labels added in Phase 4.5) | NOT IMPLEMENTED | IMPLEMENTED | NOT IMPLEMENTED | OSGi PoC (P7) |
+| M2-UC03 Move between stages | None | Modified | IMPLEMENTED (CL-2 enforced with the agreed message, Phase 4.5) | NOT IMPLEMENTED | IMPLEMENTED (incl. T5a–T5c) | NOT IMPLEMENTED | OSGi PoC (P7) |
+| M2-UC04 WON/LOST with reason | None | New | IMPLEMENTED (CL-1 and D1 fixed in Phase 4.5; CL-8 behaviour unchanged pending G7) | NOT IMPLEMENTED | IMPLEMENTED (incl. T9a, T9c, T9d) | NOT IMPLEMENTED | CL-8 (G7); OSGi port |
 | M2-UC05 Convert WON lead | Contract create | New | IMPLEMENTED | NOT IMPLEMENTED | IMPLEMENTED | NOT IMPLEMENTED | OSGi port (needs M4 contract bundle) |
 | M2-UC06 Sales forecast | None | New | NOT IMPLEMENTED | NOT IMPLEMENTED | NOT IMPLEMENTED | NOT IMPLEMENTED | Data source undefined (G12); both implementations; TC2.4 |
-| M2-UC07 Manage leads | Lead CRUD with status, attachments | Existing | IMPLEMENTED | NOT IMPLEMENTED | PARTIALLY IMPLEMENTED (detail-page tests only) | NOT IMPLEMENTED | Known defects S2, D4, D6, D7; OSGi port |
+| M2-UC07 Manage leads | Lead CRUD with status, attachments | Existing | IMPLEMENTED (S2, D1, D4, D6, D7, D8 fixed in Phase 4.5) | NOT IMPLEMENTED | PARTIALLY IMPLEMENTED (detail page, update, delete; no create tests) | NOT IMPLEMENTED | Scope of the OSGi port per G14 |
 | M2-UC08 Assign lead | Manager assigns; employee self-assigns | Existing | IMPLEMENTED | NOT IMPLEMENTED | NOT IMPLEMENTED | NOT IMPLEMENTED | OSGi port |
 | M2-UC09 Lead action history | LeadAction log | Existing (extended) | IMPLEMENTED | NOT IMPLEMENTED | IMPLEMENTED (stage history) | NOT IMPLEMENTED | OSGi PoC (P7) |
 
@@ -59,7 +59,7 @@ Evidence:
 | Stage movement + history | M2-UC03, M2-UC09 | IMPLEMENTED | `moveLead`, `PipelineServiceImplTest` | NOT IMPLEMENTED |
 | Priority score | M2-UC01 | IMPLEMENTED | `LeadScoringServiceImpl`, `LeadScoringPolicy`, `LeadScoringServiceImplTest` (28 cases) | NOT IMPLEMENTED |
 | Score refresh | M2-UC01 | PARTIALLY IMPLEMENTED | Lead/LeadAction hooks and `LeadScoreRefreshScheduler` are implemented and tested; the customer phone/email trigger is probably ineffective with real JPA (N4; tests are mock-only) | NOT IMPLEMENTED |
-| WON / LOST | M2-UC04 | PARTIALLY IMPLEMENTED | `updateOutcome` validates the reason (1–200 characters); CL-1 is not enforced for legacy leads; D1 | NOT IMPLEMENTED |
+| WON / LOST | M2-UC04 | IMPLEMENTED | `updateOutcome` validates the reason (1–200 characters) and enforces CL-1 for every contract-linked lead; lead edits keep the reason (D1); `PipelineServiceImplTest`, `LeadControllerSalesPipelineFixesTest`. CL-8 pending G7 | NOT IMPLEMENTED |
 | Contract conversion | M2-UC05 | IMPLEMENTED | `ContractServiceImpl.convertWonLead`, unique index, `ContractControllerConversionTest` | NOT IMPLEMENTED |
 | Sales forecast | M2-UC06 | NOT IMPLEMENTED | No forecast code; no estimated-value field on `Lead` | NOT IMPLEMENTED |
 
@@ -118,11 +118,11 @@ Evidence:
 | Module | Use cases | Spring IMPLEMENTED | Spring PARTIAL | Spring NOT IMPLEMENTED | Spring NOT VERIFIED | OSGi IMPLEMENTED |
 |---|---|---|---|---|---|---|
 | M1 | 12 | 3 | 2 | 6 | 1 | 0 |
-| M2 | 9 | 7 | 1 | 1 | 0 | 0 |
+| M2 | 9 | 8 | 0 | 1 | 0 | 0 |
 | M3 | 8 | 2 | 1 | 4 | 1 | 0 |
 | M4 | 8 | 3 | 1 | 4 | 0 | 0 |
 | M5 | 6 | 1 | 0 | 5 | 0 | 0 |
 | X | 8 | 4 | 0 | 0 | 4 | 0 |
-| **Total** | **51** | **20** | **5** | **20** | **6** | **0** |
+| **Total** | **51** | **21** | **4** | **20** | **6** | **0** |
 
 M2-UC01 counts as IMPLEMENTED (the score calculation). Its refresh gap is tracked in the feature breakdown.

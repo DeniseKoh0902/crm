@@ -130,7 +130,8 @@ I do **not** build competing versions of these. I document what the Sales Pipeli
 - [x] Phase 1 board, stages, visibility, transitions and history (Spring Boot)
 - [x] Phase 2 score, policy, recalculation, batch and scheduled refresh (Spring Boot)
 - [x] Phase 3 WON/LOST, lost-reason validation, outcome history, conversion, duplicate prevention (Spring Boot)
-- [ ] Spring fixes SPF-1, SPF-2, SPF-3; CL-7; CL-8 (G7); M2-scope defects S2, D2, D4, D6, D7
+- [x] Spring fixes SPF-1 (D1), SPF-2 (CL-1, CL-2 message, CL-7), S2, D4, D6, D7, D8 (Phase 4.5, 137/137 unit and web-slice tests)
+- [ ] SPF-3 (N4, needs M1 agreement); D2 on the contract-update path (needs M4 agreement); CL-8 (G7)
 - [ ] SP6-T4 real-database test (`crm_springboot_test`)
 - [ ] OSGi `pipeline` bundle: UC2 board, UC3 move + history
 - [ ] OSGi: UC1 scoring + refresh, UC4 outcomes, UC5 conversion (via the M4 interface)

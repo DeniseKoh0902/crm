@@ -154,7 +154,7 @@ class PipelineControllerSecurityTest {
     @WithMockUser(username = "manager", roles = "MANAGER")
     void linkedContractRejectionReturnsFeedbackToLeadDetails() throws Exception {
         when(authenticationUtils.getLoggedInUserId(any())).thenReturn(1);
-        doThrow(new IllegalArgumentException("A lead linked to a contract must remain WON"))
+        doThrow(new IllegalArgumentException("A lead linked to a contract cannot be marked LOST."))
                 .when(pipelineService).updateOutcome(57, PipelineStage.LOST, "Reason", 1, true);
 
         mockMvc.perform(post("/employee/pipeline/outcome/57")
@@ -164,7 +164,7 @@ class PipelineControllerSecurityTest {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/employee/lead/show/57"))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash()
-                        .attribute("errorMessage", "A lead linked to a contract must remain WON"));
+                        .attribute("errorMessage", "A lead linked to a contract cannot be marked LOST."));
     }
 
     @Test
@@ -216,6 +216,71 @@ class PipelineControllerSecurityTest {
                 .andExpect(redirectedUrl("/access-denied"));
 
         verify(pipelineService, never()).getPipelineBoard(anyInt(), anyBoolean(), any());
+    }
+
+    // ---- CL-7 labels (Phase 4.5) ----
+
+    @Test
+    @WithMockUser(username = "employee", roles = "EMPLOYEE")
+    void convertedLeadShowsContractLinkedLabelWithoutMoveControls() throws Exception {
+        when(authenticationUtils.getLoggedInUserId(any())).thenReturn(12);
+        when(pipelineService.getPipelineBoard(eq(12), eq(false), any()))
+                .thenReturn(boardWithLead(namedLead(15, PipelineStage.WON), java.util.Set.of(15)));
+
+        mockMvc.perform(get("/employee/pipeline"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Contract linked")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("pending data-owner review"))))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("/employee/pipeline/move/15"))));
+    }
+
+    @Test
+    @WithMockUser(username = "manager", roles = "MANAGER")
+    void legacyContractLinkedLeadShowsPendingReviewLabelWithoutMoveControlsLeg2() throws Exception {
+        when(authenticationUtils.getLoggedInUserId(any())).thenReturn(1);
+        when(pipelineService.getPipelineBoard(eq(1), eq(true), any()))
+                .thenReturn(boardWithLead(namedLead(16, PipelineStage.NEW), java.util.Set.of(16)));
+
+        mockMvc.perform(get("/employee/pipeline"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Contract linked")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Legacy stage — pending data-owner review")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("/employee/pipeline/move/16"))));
+    }
+
+    @Test
+    @WithMockUser(username = "employee", roles = "EMPLOYEE")
+    void ordinaryLeadKeepsMoveControlsAndHasNoContractLabel() throws Exception {
+        when(authenticationUtils.getLoggedInUserId(any())).thenReturn(12);
+        when(pipelineService.getPipelineBoard(eq(12), eq(false), any()))
+                .thenReturn(boardWithLead(namedLead(17, PipelineStage.QUALIFIED), java.util.Set.of()));
+
+        mockMvc.perform(get("/employee/pipeline"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("/employee/pipeline/move/17")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("Contract linked"))));
+    }
+
+    private Lead namedLead(int id, PipelineStage stage) {
+        Lead lead = new Lead();
+        lead.setLeadId(id);
+        lead.setName("Lead " + id);
+        lead.setStatus("scheduled");
+        lead.setPipelineStage(stage);
+        return lead;
+    }
+
+    private PipelineBoard boardWithLead(Lead lead, java.util.Set<Integer> contractLinkedLeadIds) {
+        EnumMap<PipelineStage, List<Lead>> leads = new EnumMap<>(PipelineStage.class);
+        for (PipelineStage stage : PipelineStage.values()) {
+            leads.put(stage, new ArrayList<>());
+        }
+        leads.get(lead.getPipelineStage()).add(lead);
+        return new PipelineBoard(new PageImpl<>(List.of(lead), PageRequest.of(0, 50), 1), leads, contractLinkedLeadIds);
     }
 
     private PipelineBoard emptyBoard() {

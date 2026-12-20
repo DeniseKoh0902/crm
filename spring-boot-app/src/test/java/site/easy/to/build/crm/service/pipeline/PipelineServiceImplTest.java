@@ -30,6 +30,7 @@ import site.easy.to.build.crm.service.pipeline.PipelineBoard;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -205,7 +206,7 @@ class PipelineServiceImplTest {
         IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
                 () -> pipelineService.updateOutcome(7, PipelineStage.LOST, "Reason", 12, false));
 
-        assertEquals("A lead linked to a contract must remain WON", exception.getMessage());
+        assertEquals("A lead linked to a contract cannot be marked LOST.", exception.getMessage());
         verify(leadService, never()).save(any());
         verify(leadActionService, never()).save(any());
     }
@@ -399,5 +400,113 @@ class PipelineServiceImplTest {
         int getCommitCount() {
             return commitCount.get();
         }
+    }
+
+    // ---- Contract-linked lead rules (Phase 4.5; sales-pipeline-parity.md CL-1, CL-2, CL-8) ----
+
+    @Test
+    void legacyContractLinkedLeadCannotBeMovedT5a() {
+        lead.setPipelineStage(PipelineStage.NEW);
+        when(leadRepository.findByLeadIdForUpdate(7)).thenReturn(lead);
+        when(contractService.hasContractForLead(7)).thenReturn(true);
+
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> pipelineService.moveLead(7, "QUALIFIED", 12, false));
+
+        assertEquals("A lead linked to a contract cannot change pipeline stage.", exception.getMessage());
+        assertEquals(PipelineStage.NEW, lead.getPipelineStage());
+        verify(leadService, never()).save(any());
+        verify(leadActionService, never()).save(any());
+    }
+
+    @Test
+    void convertedWonLeadCannotBeMovedT5b() {
+        lead.setPipelineStage(PipelineStage.WON);
+        when(leadRepository.findByLeadIdForUpdate(7)).thenReturn(lead);
+        when(contractService.hasContractForLead(7)).thenReturn(true);
+
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> pipelineService.moveLead(7, "NEGOTIATION", 12, false));
+
+        assertEquals("A lead linked to a contract cannot change pipeline stage.", exception.getMessage());
+        assertEquals(PipelineStage.WON, lead.getPipelineStage());
+        verify(leadService, never()).save(any());
+        verify(leadActionService, never()).save(any());
+    }
+
+    @Test
+    void currentStageRequestForContractLinkedLeadIsANoOpT5c() {
+        lead.setPipelineStage(PipelineStage.PROPOSAL);
+        when(leadRepository.findByLeadIdForUpdate(7)).thenReturn(lead);
+
+        pipelineService.moveLead(7, "PROPOSAL", 12, false);
+
+        assertEquals(PipelineStage.PROPOSAL, lead.getPipelineStage());
+        verify(contractService, never()).hasContractForLead(anyInt());
+        verify(leadService, never()).save(any());
+        verify(leadActionService, never()).save(any());
+    }
+
+    @Test
+    void legacyContractLinkedLeadCannotBeMarkedLostT9a() {
+        lead.setPipelineStage(PipelineStage.NEW);
+        when(leadRepository.findByLeadIdForUpdate(7)).thenReturn(lead);
+        when(contractService.findByLeadId(7)).thenReturn(new Contract());
+
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> pipelineService.updateOutcome(7, PipelineStage.LOST, "No budget", 12, false));
+
+        assertEquals("A lead linked to a contract cannot be marked LOST.", exception.getMessage());
+        assertEquals(PipelineStage.NEW, lead.getPipelineStage());
+        assertNull(lead.getLostReason());
+        verify(leadService, never()).save(any());
+        verify(leadActionService, never()).save(any());
+    }
+
+    @Test
+    void contractLinkedLeadInAnyOpenStageCannotBeMarkedLostT9d() {
+        for (PipelineStage stage : List.of(PipelineStage.QUALIFIED, PipelineStage.PROPOSAL, PipelineStage.NEGOTIATION)) {
+            lead.setPipelineStage(stage);
+            when(leadRepository.findByLeadIdForUpdate(7)).thenReturn(lead);
+            when(contractService.findByLeadId(7)).thenReturn(new Contract());
+
+            assertThrows(IllegalArgumentException.class,
+                    () -> pipelineService.updateOutcome(7, PipelineStage.LOST, "No budget", 12, false));
+            assertEquals(stage, lead.getPipelineStage());
+        }
+        verify(leadService, never()).save(any());
+        verify(leadActionService, never()).save(any());
+    }
+
+    @Test
+    void markingLegacyContractLinkedLeadWonIsUnchangedPendingDecisionG7T9c() {
+        // CL-8 is OPEN (decision G7). This test records the current behaviour so that any change is deliberate.
+        lead.setPipelineStage(PipelineStage.NEW);
+        when(leadRepository.findByLeadIdForUpdate(7)).thenReturn(lead);
+
+        pipelineService.updateOutcome(7, PipelineStage.WON, null, 12, false);
+
+        assertEquals(PipelineStage.WON, lead.getPipelineStage());
+        verify(leadActionService).save(argThat(action -> "Outcome changed NEW -> WON".equals(action.getAction())));
+    }
+
+    @Test
+    void boardReportsWhichVisibleLeadsAreContractLinked() {
+        Lead linked = new Lead();
+        linked.setLeadId(7);
+        linked.setPipelineStage(PipelineStage.WON);
+        Lead ordinary = new Lead();
+        ordinary.setLeadId(8);
+        ordinary.setPipelineStage(PipelineStage.NEW);
+        Pageable pageable = PageRequest.of(0, 50);
+        when(leadService.findAll(pageable)).thenReturn(new PageImpl<>(List.of(linked, ordinary), pageable, 2));
+        when(contractService.hasContractForLead(7)).thenReturn(true);
+        when(contractService.hasContractForLead(8)).thenReturn(false);
+
+        PipelineBoard board = pipelineService.getPipelineBoard(1, true, pageable);
+
+        assertEquals(Set.of(7), board.contractLinkedLeadIds());
+        assertEquals(List.of(linked), board.leadsByStage().get(PipelineStage.WON));
+        assertEquals(List.of(ordinary), board.leadsByStage().get(PipelineStage.NEW));
     }
 }

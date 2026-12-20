@@ -214,4 +214,37 @@ class LeadDetailsScoreDisplayTest {
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("View Contract")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("/employee/contract/show-details/99")));
     }
+
+    @Test
+    @WithMockUser(username = "manager", roles = "MANAGER")
+    void legacyContractLinkedLeadShowsBothLabelsViewLinkAndNoOutcomeControls() throws Exception {
+        User manager = new User();
+        manager.setId(12);
+        manager.setStatus("active");
+        Lead lead = new Lead();
+        lead.setLeadId(16);
+        lead.setName("Legacy prospect");
+        lead.setStatus("scheduled");
+        lead.setPipelineStage(PipelineStage.NEW);
+        Customer customer = new Customer();
+        customer.setName("Test customer");
+        lead.setCustomer(customer);
+        Contract contract = new Contract();
+        contract.setContractId(98);
+
+        when(authenticationUtils.getLoggedInUserId(org.mockito.ArgumentMatchers.any())).thenReturn(12);
+        when(userService.findById(12)).thenReturn(manager);
+        when(leadService.findByLeadId(16)).thenReturn(lead);
+        when(fileService.findByLeadId(16)).thenReturn(List.of());
+        when(pipelineService.getStageHistory(16, 12, true)).thenReturn(List.of());
+        when(contractService.findByLeadId(16)).thenReturn(contract);
+
+        mockMvc.perform(get("/employee/lead/show/16"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Contract linked")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Legacy stage — pending data-owner review")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("/employee/contract/show-details/98")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("Mark as Lost"))))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("Mark as Won"))));
+    }
 }

@@ -98,6 +98,11 @@
                                     <p class="text-muted" th:if="${lead.pipelineStage.name() == 'LOST'}">
                                         Lost reason: <span th:text="${lead.lostReason}"></span>
                                     </p>
+                                    <p class="mb-0" th:if="${linkedContract != null}">
+                                        <span class="badge badge-success contract-linked-label">Contract linked</span>
+                                        <span class="badge badge-warning legacy-review-label"
+                                              th:if="${lead.pipelineStage.name() != 'WON'}">Legacy stage — pending data-owner review</span>
+                                    </p>
                                 </div>
                                 <div class="col-md-4 col-xs-6"> <strong>Assigned Employee</strong>
                                     <br>
@@ -122,7 +127,7 @@
                                         <button type="submit" class="btn btn-secondary btn-sm">Mark as Lost</button>
                                     </form>
                                 </div>
-                                <div class="col-md-12 m-t-15" th:if="${lead.pipelineStage.name() == 'WON'}">
+                                <div class="col-md-12 m-t-15" th:if="${lead.pipelineStage.name() == 'WON' or linkedContract != null}">
                                     <a class="btn btn-primary btn-sm" th:if="${linkedContract == null}"
                                        th:href="@{/employee/contract/create(leadId=${lead.leadId})}">Create Contract</a>
                                     <a class="btn btn-primary btn-sm" th:if="${linkedContract != null}"

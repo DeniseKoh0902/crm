@@ -16,6 +16,8 @@
 	<description>Crm System</description>
 	<properties>
 		<java.version>17</java.version>
+		<!-- Lombok 1.18.26 (Spring Boot 3.1.0 default) does not compile on JDK 21 -->
+		<lombok.version>1.18.36</lombok.version>
 		<sql.name>${SQL_NAME}</sql.name>
 		<sql.password>${SQL_PASSWORD}</sql.password>
 	</properties>

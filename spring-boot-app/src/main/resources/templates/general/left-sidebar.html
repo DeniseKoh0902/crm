@@ -87,6 +87,7 @@
                     <ul th:if="${#authorization.expression('hasRole(''ROLE_MANAGER'')')}" class="collapse">
                         <li><a th:href="${home + 'manager/all-users'}">All user</a></li>
                         <li><a th:href="${home + 'manager/register-user'}">Create user</a></li>
+                        <li><a th:href="${home + 'manager/audit-log'}">Audit log</a></li>
                     </ul>
                 </li>
                 <li class="nav-small-cap">--- Customers</li>

@@ -2,7 +2,7 @@
 
 The OSGi implementation of the CRM for WIF3006 Component-Based Software Engineering. Each module is a set of bundles that run in Apache Felix and find each other through the OSGi service registry. The bundles follow the group's OSGi component diagram (`docs/crm-osgi-component-diagrams.drawio`) and the structure taught in the OSGi lecture: interface bundles, implementation bundles and client bundles, wired by Declarative Services through component XML files.
 
-The Spring Boot version of the same application is in the main project folder (`src/`, `pom.xml`).
+The Spring Boot version of the same application is in the `spring-boot-app` folder next to this one.
 
 ## Bundles and status
 
@@ -28,7 +28,7 @@ Update this table when your bundle changes.
 | --- | --- |
 | JDK 17 or later | Tested with JDK 21 (`C:\Program Files\Java\jdk-21.0.13.1`). |
 | VS Code with the Extension Pack for Java | Eclipse also works, but these instructions use the terminal. |
-| Maven | Nothing to install: the project's Maven wrapper `..\mvnw.cmd` downloads it. |
+| Maven | Nothing to install: the Maven Wrapper in this folder (`mvnw.cmd`) downloads it. |
 | Apache Felix | Nothing to install: already in `felix/`. |
 
 ### First run
@@ -44,7 +44,7 @@ If Windows blocks the script, run `powershell -ExecutionPolicy Bypass -File .\ru
 
 `run.ps1` does three things:
 
-1. Builds every bundle with Maven (`..\mvnw.cmd -f pom.xml package`).
+1. Builds every bundle with Maven (`.\mvnw.cmd -f pom.xml package`).
 2. Copies each `crm-*` bundle JAR into `felix/bundle/`.
 3. Starts Felix with a clean cache (`java -jar bin\felix.jar` in `felix/`).
 
@@ -127,7 +127,7 @@ $jars = "org.apache.felix:org.apache.felix.main:7.0.5",
         "org.osgi:org.osgi.util.function:1.2.0",
         "org.apache.felix:org.apache.felix.http.jetty:4.2.32",
         "org.apache.felix:org.apache.felix.http.servlet-api:1.2.0"
-foreach ($j in $jars) { ..\mvnw.cmd -q org.apache.maven.plugins:maven-dependency-plugin:3.6.1:copy "-Dartifact=$j" "-DoutputDirectory=felix\bundle" }
+foreach ($j in $jars) { .\mvnw.cmd -q org.apache.maven.plugins:maven-dependency-plugin:3.6.1:copy "-Dartifact=$j" "-DoutputDirectory=felix\bundle" }
 Move-Item felix\bundle\org.apache.felix.main-7.0.5.jar felix\bin\felix.jar
 "felix.auto.deploy.action=install,start", "org.osgi.service.http.port=8081" | Set-Content -Encoding ascii felix\conf\config.properties
 ```
@@ -306,7 +306,7 @@ Pages live in `crm-web`. Copy `AuditLogServlet` as a starting point. Example for
 For the report, to show `Export-Package`, `Import-Package` and `Service-Component`:
 
 ```powershell
-..\mvnw.cmd -f pom.xml package
+.\mvnw.cmd -f pom.xml package
 tar -xOf crm-customer\target\crm-customer-1.0.0.jar META-INF/MANIFEST.MF
 ```
 

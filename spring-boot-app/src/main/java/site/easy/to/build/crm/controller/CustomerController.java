@@ -17,6 +17,7 @@ import site.easy.to.build.crm.entity.OAuthUser;
 import site.easy.to.build.crm.entity.User;
 import site.easy.to.build.crm.google.service.acess.GoogleAccessService;
 import site.easy.to.build.crm.google.service.gmail.GoogleGmailApiService;
+import site.easy.to.build.crm.service.audit.AuditLogService;
 import site.easy.to.build.crm.service.contract.ContractService;
 import site.easy.to.build.crm.service.customer.CustomerLoginInfoService;
 import site.easy.to.build.crm.service.customer.CustomerService;
@@ -43,11 +44,13 @@ public class CustomerController {
     private final TicketService ticketService;
     private final ContractService contractService;
     private final LeadService leadService;
+    private final AuditLogService auditLogService;
 
     @Autowired
     public CustomerController(CustomerService customerService, UserService userService, CustomerLoginInfoService customerLoginInfoService,
                               AuthenticationUtils authenticationUtils, GoogleGmailApiService googleGmailApiService, Environment environment,
-                              TicketService ticketService, ContractService contractService, LeadService leadService) {
+                              TicketService ticketService, ContractService contractService, LeadService leadService,
+                              AuditLogService auditLogService) {
         this.customerService = customerService;
         this.userService = userService;
         this.customerLoginInfoService = customerLoginInfoService;
@@ -57,6 +60,7 @@ public class CustomerController {
         this.ticketService = ticketService;
         this.contractService = contractService;
         this.leadService = leadService;
+        this.auditLogService = auditLogService;
     }
 
     @GetMapping("/manager/all-customers")
@@ -165,6 +169,8 @@ public class CustomerController {
         customer.setCustomerLoginInfo(customerLoginInfo1);
         Customer createdCustomer = customerService.save(customer);
         customerLoginInfo1.setCustomer(createdCustomer);
+        auditLogService.record(authentication, "CREATE_CUSTOMER", "Customer #" + createdCustomer.getCustomerId(),
+                createdCustomer.getName() + ", " + createdCustomer.getEmail());
 
         if (!(authentication instanceof UsernamePasswordAuthenticationToken) && sendEmail && googleGmailApiService != null) {
             OAuthUser oAuthUser = authenticationUtils.getOAuthUserFromAuthentication(authentication);
@@ -202,6 +208,8 @@ public class CustomerController {
 
             customerLoginInfoService.delete(customerLoginInfo);
             customerService.delete(customer);
+            auditLogService.record(authentication, "DELETE_CUSTOMER", "Customer #" + id,
+                    customer.getName() + ", " + customer.getEmail());
 
         } catch (Exception e){
             return "error/500";

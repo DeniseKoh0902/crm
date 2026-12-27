@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>crm.osgi</groupId>
+    <artifactId>crm-osgi-app</artifactId>
+    <version>1.0.0</version>
+  </parent>
+
+  <!-- Module 1 implementation bundle: imports crm-api, exports nothing,
+       publishes its services through Declarative Services (OSGI-INF/*.xml). -->
+  <artifactId>crm-customer</artifactId>
+  <packaging>bundle</packaging>
+
+  <dependencies>
+    <dependency>
+      <groupId>crm.osgi</groupId>
+      <artifactId>crm-api</artifactId>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.felix</groupId>
+        <artifactId>maven-bundle-plugin</artifactId>
+        <configuration>
+          <instructions>
+            <Bundle-SymbolicName>crm.customer</Bundle-SymbolicName>
+            <Bundle-Name>crm-customer</Bundle-Name>
+            <Private-Package>crm.customer.impl</Private-Package>
+            <Export-Package></Export-Package>
+            <Import-Package>crm.api.customer,*</Import-Package>
+            <Service-Component>OSGI-INF/auditlog.xml</Service-Component>
+          </instructions>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>

@@ -1,0 +1,8 @@
+# Build output
+target/
+
+# Felix runtime state (recreated on every start)
+felix/felix-cache/
+
+# Our own bundles are copied in by run.ps1 from each module's target folder
+felix/bundle/crm-*.jar

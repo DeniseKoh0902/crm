@@ -9,7 +9,7 @@ The OSGi version of the same application is in the `osgi-app` folder next to thi
 | Module | Owner | New or modified features | Status |
 | --- | --- | --- | --- |
 | 1 Customer and User Management | Denise Koh Wei Sin | Segments, duplicate detection, merge, CSV import/export, audit log | In progress: audit log (UC-5) built and unit-tested |
-| 2 Sales Pipeline | Shaif Ahmad Bin Tufail Ahmad | Pipeline stages and history, lead scoring, convert to contract, win/loss, forecast | Not started in this branch |
+| 2 Sales Pipeline | Shaif Ahmad Bin Tufail Ahmad | Pipeline stages and history, lead scoring, convert to contract, win/loss, forecast | In progress: pipeline fields, estimated value and expected close date added (PR 1) |
 | 3 Customer Support | Shahir Izzat Danial Bin Mohd Aziz Shah | Status transitions and history, SLA, auto-escalation, survey, knowledge base | Not started |
 | 4 Contract Management | Xie Jia | Approval, versions, renewal and expiry alerts, value report | Not started |
 | 5 Marketing Campaign | Tan Yi Tong | Campaigns from templates, segment targeting, scheduling, open and click tracking | Not started |

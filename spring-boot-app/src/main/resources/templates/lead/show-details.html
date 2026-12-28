@@ -87,7 +87,15 @@
                                 </div>
                                 <div class="col-md-4 col-xs-6"> <strong>Assigned Employee</strong>
                                     <br>
-                                    <p class="text-muted" th:text="${lead.employee.username}"></p>
+                                    <p class="text-muted" th:text="${lead.employee != null ? lead.employee.username : 'Unassigned'}"></p>
+                                </div>
+                                <div class="col-md-2 col-xs-6 b-r"> <strong>Estimated Value (RM)</strong>
+                                    <br>
+                                    <p class="text-muted" th:text="${lead.estimatedValue != null ? #numbers.formatDecimal(lead.estimatedValue, 1, 'COMMA', 2, 'POINT') : 'Not set'}"></p>
+                                </div>
+                                <div class="col-md-2 col-xs-6"> <strong>Expected Close Date</strong>
+                                    <br>
+                                    <p class="text-muted" th:text="${lead.expectedCloseDate ?: 'Not set'}"></p>
                                 </div>
                                 <div class="col-md-12">
                                     <h4>

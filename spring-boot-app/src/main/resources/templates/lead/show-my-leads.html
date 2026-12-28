@@ -97,7 +97,7 @@
                                         <td th:text="${lead.phone}"></td>
                                         <td th:text="${lead.status}"></td>
                                         <td th:text="${lead.customer.name}"></td>
-                                        <td th:text="${lead.employee.username}"></td>
+                                        <td th:text="${lead.employee != null ? lead.employee.username : 'Unassigned'}"></td>
                                         <td><a th:href="${home + 'employee/lead/show/' + lead.leadId}"><i class="fas fa-eye"></i></a></td>
                                         <td><a th:href="${home + 'employee/lead/update/' + lead.leadId}"><i class="fas fa-edit"></i></a></td>
                                         <td>

@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>crm.osgi</groupId>
+    <artifactId>crm-osgi-app</artifactId>
+    <version>1.0.0</version>
+  </parent>
+
+  <!-- Client bundle: servlets and pages. Each servlet is a Declarative Services component that
+       provides javax.servlet.Servlet; Felix HTTP Jetty (HTTP Whiteboard) serves it.
+       Each servlet references the module services it needs from the OSGi service registry. -->
+  <artifactId>crm-web</artifactId>
+  <packaging>bundle</packaging>
+
+  <dependencies>
+    <dependency>
+      <groupId>crm.osgi</groupId>
+      <artifactId>crm-api</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.osgi</groupId>
+      <artifactId>osgi.core</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.osgi</groupId>
+      <artifactId>org.osgi.service.component</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>javax.servlet</groupId>
+      <artifactId>javax.servlet-api</artifactId>
+      <version>3.1.0</version>
+      <scope>provided</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.felix</groupId>
+        <artifactId>maven-bundle-plugin</artifactId>
+        <configuration>
+          <instructions>
+            <Bundle-SymbolicName>crm.web</Bundle-SymbolicName>
+            <Bundle-Name>crm-web</Bundle-Name>
+            <Private-Package>crm.web</Private-Package>
+            <Export-Package></Export-Package>
+            <!-- javax.servlet: the service is published as javax.servlet.Servlet -->
+            <Import-Package>javax.servlet;version="[3.1,4)",*</Import-Package>
+            <Service-Component>OSGI-INF/audit-servlet.xml</Service-Component>
+          </instructions>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>

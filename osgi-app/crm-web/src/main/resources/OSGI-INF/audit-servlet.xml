@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Audit log page (UC-5).
+     Provides javax.servlet.Servlet: Felix HTTP Jetty (HTTP Whiteboard) serves it at /audit.
+     References AuditLogService with cardinality 0..1 so the page still loads, and says the
+     service is unavailable, while crm-customer is stopped. -->
+<scr:component xmlns:scr="http://www.osgi.org/xmlns/scr/v1.1.0"
+               name="crm.web.auditservlet">
+   <implementation class="crm.web.AuditLogServlet"/>
+   <property name="osgi.http.whiteboard.servlet.pattern" type="String" value="/audit"/>
+   <service>
+      <provide interface="javax.servlet.Servlet"/>
+   </service>
+   <reference name="AuditLog"
+              interface="crm.api.customer.AuditLogService"
+              cardinality="0..1" policy="dynamic"
+              bind="gotService" unbind="lostService"/>
+</scr:component>

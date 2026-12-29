@@ -27,4 +27,7 @@ public interface ContractService {
     public long countByUserId(int userId);
 
     public void deleteAllByCustomer(Customer customer);
+
+    /** The contract linked to this lead, or null if there is none. */
+    public Contract findByLeadId(int leadId);
 }

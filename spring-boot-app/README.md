@@ -1,38 +1,38 @@
 # CRM System: Spring Boot application
- 
+
 The Spring Boot version of the CRM for WIF3006 Component-Based Software Engineering. It extends an existing open-source CRM (see [Original CRM](#original-crm)) with the group's five modules. The code follows the layered structure from the Spring Boot lecture (controller → service → repository → database) and the group's Spring component diagram (`docs/crm-spring-component-diagrams.drawio`).
- 
+
 The OSGi version of the same application is in the `osgi-app` folder next to this one.
- 
+
 ## Modules and status
- 
+
 | Module | Owner | New or modified features | Status |
 | --- | --- | --- | --- |
 | 1 Customer and User Management | Denise Koh Wei Sin | Segments, duplicate detection, merge, CSV import/export, audit log | In progress: audit log (UC-5) built and unit-tested |
-| 2 Sales Pipeline | Shaif Ahmad Bin Tufail Ahmad | Pipeline stages and history, lead scoring, convert to contract, win/loss, forecast | In progress: pipeline fields, estimated value and expected close date added (PR 1) |
+| 2 Sales Pipeline | Shaif Ahmad Bin Tufail Ahmad | Pipeline stages and history, lead scoring, convert to contract, win/loss, forecast | In progress: pipeline fields (PR 1), pipeline board and stage history (UC-6, UC-6.1) built and tested |
 | 3 Customer Support | Shahir Izzat Danial Bin Mohd Aziz Shah | Status transitions and history, SLA, auto-escalation, survey, knowledge base | In progress: status changes (UC-11) and status history (UC-11.1) built and unit-tested |
 | 4 Contract Management | Xie Jia | Approval, versions, renewal and expiry alerts, value report | Not started |
 | 5 Marketing Campaign | Tan Yi Tong | Campaigns from templates, segment targeting, scheduling, open and click tracking | Not started |
- 
+
 Update this table when your module changes.
- 
+
 ## Setup
- 
+
 ### What you need
- 
+
 | Tool | Notes |
 | --- | --- |
 | JDK 17 or later | Tested with JDK 21 (`C:\Program Files\Java\jdk-21.0.13.1`). |
 | VS Code with the Extension Pack for Java | Any Java IDE works (the lecture uses Spring Tool Suite). |
 | Maven | Nothing to install: the Maven Wrapper in this folder (`mvnw.cmd`) downloads it. |
 | MySQL 8 Server and MySQL Workbench | Note your root password. |
- 
+
 Google login, Gmail, Drive and Calendar are optional: the app starts and normal login works without Google credentials.
- 
+
 ### Run
- 
+
 From the main project folder:
- 
+
 ```powershell
 cd spring-boot-app
 $env:JAVA_HOME = "C:\Program Files\Java\jdk-21.0.13.1"
@@ -40,21 +40,21 @@ $env:SQL_NAME = "root"
 $env:SQL_PASSWORD = '<your MySQL password>'
 .\mvnw.cmd spring-boot:run
 ```
- 
+
 Wait for `Started CrmApplication`, then open http://localhost:8080. Keep the terminal open: closing it, or pressing Ctrl + C, stops the app.
- 
+
 The `$env:` lines last only for that terminal window. Run them again in a new terminal.
- 
+
 ### First login
- 
+
 1. Open http://localhost:8080/register and create an account. **The first account becomes the manager**; later accounts become employees with status inactive until the manager activates them.
 2. Log in at http://localhost:8080/login with the **username**, not the email.
 3. Customers log in separately at http://localhost:8080/customer-login after a staff member creates them.
- 
+
 ## Configuration
- 
+
 `src/main/resources/application.properties`:
- 
+
 | Setting | Value | Meaning |
 | --- | --- | --- |
 | `spring.datasource.url` | `jdbc:mysql://localhost:3306/crm?createDatabaseIfNotExist=true` | Database `crm`, created on the first run |
@@ -62,21 +62,21 @@ The `$env:` lines last only for that terminal window. Run them again in a new te
 | `spring.jpa.hibernate.ddl-auto` | `none` | Hibernate never changes tables itself |
 | `spring.sql.init.mode` | `always` | Runs `schema.sql` at every startup |
 | `app.base-url` | `http://localhost:8080/` | Used in emails and links |
- 
+
 The username and password are filled in **at build time**, so set `SQL_NAME` and `SQL_PASSWORD` before running `mvnw.cmd`. Never write a password into `application.properties`.
- 
+
 **Security note:** `application.properties` already contains Google OAuth credentials and a weather API key inherited from the original project, and they are on GitHub. Do not add more secrets to this file; use environment variables instead.
- 
+
 ### Database tables
- 
+
 `src/main/resources/schema.sql` creates every table with `CREATE TABLE IF NOT EXISTS` and inserts the three roles (`ROLE_MANAGER`, `ROLE_EMPLOYEE`, `ROLE_CUSTOMER`). Because it runs at every startup, **a new table only needs to be added to `schema.sql`**: it is created the next time the app starts, and existing data is kept.
- 
+
 To change an existing table (e.g. add a column), `CREATE TABLE IF NOT EXISTS` does nothing on a database that already has the table. Run an `ALTER TABLE` in MySQL Workbench as well, and tell the group so everyone does the same.
- 
+
 ## Project structure
- 
+
 The project uses Maven's standard layout and the lecture's "based on type" packaging, under `site.easy.to.build.crm`:
- 
+
 ```
 spring-boot-app/
 ├── pom.xml                        Spring Boot 3.1.0 parent, starters, Java 17
@@ -99,19 +99,19 @@ spring-boot-app/
 │   └── static/                    CSS, JavaScript, images
 └── src/test/java/...              Tests, in the same packages as the classes they test
 ```
- 
+
 ### Request flow
- 
+
 ```
 Browser → Controller → Service (interface) → Repository → MySQL
              │                                   │
              └── returns a Thymeleaf template     └── Entity mapped with @Entity / @Table
 ```
- 
+
 Example, Module 1 audit log: `AuditLogController` → `AuditLogService` / `AuditLogServiceImpl` → `AuditLogRepository` → table `audit_log`, entity `AuditLog`, page `templates/audit/audit-log.html`.
- 
+
 ## Conventions
- 
+
 | Item | Rule | Example |
 | --- | --- | --- |
 | Controller | `controller/<Name>Controller.java`, annotated `@Controller` | `AuditLogController` |
@@ -123,11 +123,11 @@ Example, Module 1 audit log: `AuditLogController` → `AuditLogService` / `Audit
 | Templates | `templates/<area>/<page>.html`, reusing `general/head.html`, `header.html`, `left-sidebar.html`, `footer.html` | `templates/audit/audit-log.html` |
 | Menu link | Add it to `templates/general/left-sidebar.html` | Users → Audit log |
 | Names | Use the names from the Spring component diagram | `DuplicateCustomerService` |
- 
+
 ### URLs and access
- 
+
 `config/SecurityConfig.java` decides who can open a page from its URL:
- 
+
 | URL pattern | Who can open it |
 | --- | --- |
 | `/manager/**` (anywhere in the path) | Managers only |
@@ -135,13 +135,13 @@ Example, Module 1 audit log: `AuditLogController` → `AuditLogService` / `Audit
 | `/customer/**` | Customers only |
 | `/register/**`, `/css/**`, `/js/**`, `/images/**`, ... | Everyone |
 | Anything else | Any logged-in user |
- 
+
 Put a manager-only page under `/manager/...` (e.g. `/manager/audit-log`) and staff pages under `/employee/...`; no change to `SecurityConfig` is needed.
- 
+
 ## Adding a feature
- 
+
 Example: a `CustomerSegmentService` page for Module 1. Use the audit log files as a working example of every step.
- 
+
 1. **Table:** add `CREATE TABLE IF NOT EXISTS customer_segment (...)` to `schema.sql`.
 2. **Entity:** `entity/CustomerSegment.java` with `@Entity`, `@Table(name = "customer_segment")` and `@Column` on each field.
 3. **Repository:** `repository/CustomerSegmentRepository.java` extending `JpaRepository<CustomerSegment, Integer>`. Add query methods by name if needed, e.g. `List<CustomerSegment> findByName(String name)`.
@@ -151,31 +151,31 @@ Example: a `CustomerSegmentService` page for Module 1. Use the audit log files a
 7. **Audit log:** record important actions with `auditLogService.record(authentication, "CREATE_SEGMENT", "Segment #" + id, details)`. The action names are listed in `AuditLogService.ACTIONS`.
 8. **Test:** add a unit test in `src/test/java/.../service/segment/`.
 9. **Run** with `.\mvnw.cmd spring-boot:run` and try the page.
- 
+
 ## Recording actions in the audit log (all modules)
- 
+
 Any module can record user activity by injecting `AuditLogService`:
- 
+
 ```java
 public LeadController(LeadService leadService, AuditLogService auditLogService) { ... }
- 
+
 auditLogService.record(authentication, "CHANGE_LEAD_STAGE", "Lead #" + leadId, "NEW to QUALIFIED");
 ```
- 
+
 Logins, failed logins and logouts are recorded automatically by `config/AuditEventListener`. Managers see all entries at Users → Audit log (http://localhost:8080/manager/audit-log).
- 
+
 ## Tests
- 
+
 Unit tests use JUnit 5, Mockito and AssertJ (from `spring-boot-starter-test`) and need no database:
- 
+
 ```powershell
 .\mvnw.cmd test -Dtest=AuditLogServiceImplTest
 ```
- 
+
 `CrmApplicationTests` starts the whole application, so it needs MySQL running and `SQL_NAME` / `SQL_PASSWORD` set. `.\mvnw.cmd test` without them fails on that test only.
- 
+
 ## Troubleshooting
- 
+
 | Problem | Fix |
 | --- | --- |
 | `Access denied for user 'root'@'localhost'` | Wrong MySQL password. Set `$env:SQL_PASSWORD` again and rerun (the value is applied when Maven builds). |
@@ -186,11 +186,11 @@ Unit tests use JUnit 5, Mockito and AssertJ (from `spring-boot-starter-test`) an
 | A new table is missing | Check the `CREATE TABLE IF NOT EXISTS` in `schema.sql` for SQL errors in the startup log. |
 | A page shows "access denied" | The URL is under `/manager/` and you are logged in as an employee, or under `/customer/` as staff. |
 | Login fails although the password is right | Log in with the username, not the email. New employees stay inactive until the manager activates them. |
- 
+
 ## Original CRM
- 
+
 This application starts from the open-source CRM by wp-ahmed ([github.com/wp-ahmed/crm](https://github.com/wp-ahmed/crm)), reached through the forks NA-Anthony/crm and DeniseKoh0902/crm. The original README states the MIT licence. Its existing features are:
- 
+
 - Login with a username and password, or with Google; roles Manager, Employee and Customer
 - User management by the manager: create users, assign roles, activate accounts
 - Customers, leads, tickets and contracts: create, view, update, delete, assign to employees
@@ -198,10 +198,9 @@ This application starts from the open-source CRM by wp-ahmed ([github.com/wp-ahm
 - Email templates built with a drag-and-drop editor (Unlayer), and automatic emails when records change
 - Google Gmail, Drive and Calendar integration (needs Google credentials)
 - Dashboard, user profiles and notification settings
- 
+
 ## Known limitations
- 
+
 - Module 1 features other than the audit log are not built yet.
 - The Google features need valid Google OAuth credentials and are outside the assessed modules.
 - The audit log page has been built and unit-tested; check it in the browser after setting up the database.
- 

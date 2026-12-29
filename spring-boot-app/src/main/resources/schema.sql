@@ -564,6 +564,23 @@ INSERT IGNORE INTO `sla_setting` (`priority`, `hours`)
 VALUES ('critical', 4), ('urgent', 8), ('high', 24), ('medium', 48), ('low', 72);
 
 --
+-- Table structure for table `ticket_survey` (Module 3, UC-14 Submit Satisfaction Survey)
+-- The unique key allows only one rating per ticket, even if two are sent at the same time.
+--
+
+CREATE TABLE IF NOT EXISTS `ticket_survey` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `ticket_id` int unsigned NOT NULL,
+  `rating` tinyint NOT NULL,
+  `comment` varchar(500) DEFAULT NULL,
+  `created_at` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_ticket_survey_ticket` (`ticket_id`),
+  CONSTRAINT `fk_ticket_survey_ticket` FOREIGN KEY (`ticket_id`) REFERENCES `trigger_ticket` (`ticket_id`) ON DELETE CASCADE,
+  CONSTRAINT `chk_ticket_survey_rating` CHECK (`rating` BETWEEN 1 AND 5)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+--
 -- Table structure for table `knowledge_article` (Module 3, UC-15 Search Knowledge Base)
 --
 

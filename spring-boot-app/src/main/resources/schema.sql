@@ -563,6 +563,50 @@ CREATE TABLE IF NOT EXISTS `sla_setting` (
 INSERT IGNORE INTO `sla_setting` (`priority`, `hours`)
 VALUES ('critical', 4), ('urgent', 8), ('high', 24), ('medium', 48), ('low', 72);
 
+--
+-- Table structure for table `knowledge_article` (Module 3, UC-15 Search Knowledge Base)
+--
+
+CREATE TABLE IF NOT EXISTS `knowledge_article` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `title` varchar(150) NOT NULL,
+  `category` varchar(50) NOT NULL,
+  `tags` varchar(255) DEFAULT NULL,
+  `content` text NOT NULL,
+  `is_public` boolean NOT NULL DEFAULT FALSE,
+  `published` boolean NOT NULL DEFAULT FALSE,
+  `created_at` datetime NOT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Sample articles. IGNORE skips ids that already exist, so a restart never duplicates or overwrites them.
+INSERT IGNORE INTO `knowledge_article` (`id`, `title`, `category`, `tags`, `content`, `is_public`, `published`, `created_at`)
+VALUES
+(1, 'How to reset your password', 'Account', 'password, reset, login',
+ 'If you forgot your password, contact our support team and ask for a reset. We will check your name and email address before we help you. Choose a new password that is long and hard to guess. Never share your password with anyone, including our staff.',
+ 1, 1, '2026-01-10 09:00:00'),
+(2, 'Cannot log in to your account', 'Account', 'login, password, access',
+ 'Customers log in on the customer login page, not on the staff login page. Use your email address as the username. Check that Caps Lock is off when you type your password. If you still cannot log in, contact our support team.',
+ 1, 1, '2026-02-05 10:30:00'),
+(3, 'Questions about a payment or invoice', 'Billing', 'payment, invoice, amount',
+ 'Compare the invoice with the amount shown in your contract. If the numbers are different, contact our support team before you pay. Tell us the invoice number and the contract subject. Never send your card number or password by email.',
+ 1, 1, '2026-03-12 14:00:00'),
+(4, 'How to follow your support ticket', 'Tickets', 'ticket, status, support',
+ 'Open My Tickets in the menu to see all your tickets. Each ticket shows its status, its priority and the employee who is helping you. The status pending-customer-response means that we are waiting for your answer. A resolved ticket can be reopened if the problem comes back.',
+ 1, 1, '2026-04-08 11:15:00'),
+(5, 'Where to find your contracts', 'Contracts', 'contract, dates, amount',
+ 'Open My Contracts in the menu to see all your contracts. Open a contract to see its amount, start date, end date and files. Contact our support team if a detail is wrong. We will correct the contract and tell you when it is ready.',
+ 1, 1, '2026-05-20 16:45:00'),
+(6, 'Staff guide for password requests', 'Tickets', 'password, reset, security',
+ 'Use this guide when a customer asks for a password reset. Check the name and email address of the customer first. Never ask for the old password and never write a password in a ticket. Add a note to the ticket when the reset is done.',
+ 0, 1, '2026-06-15 09:30:00'),
+(7, 'Staff guide for refund requests', 'Billing', 'refund, payment, approval',
+ 'Check the contract and the payment before you answer the customer. Ask a manager to approve every refund. Write the reason and the amount in the ticket. Do not promise a refund date before the manager has approved it.',
+ 0, 1, '2026-07-02 13:20:00'),
+(8, 'New password rules', 'Account', 'password, reset, rules',
+ 'This article is a draft and is not ready for readers. The new rules will ask for a longer password. Every user will reset the password once a year. The start date is not decided yet.',
+ 1, 0, '2026-08-01 08:00:00');
+
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;

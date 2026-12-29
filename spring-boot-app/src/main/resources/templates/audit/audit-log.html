@@ -81,7 +81,7 @@
                                 No activity found for these filters.
                             </p>
                             <div th:if="${!#lists.isEmpty(entries)}">
-                                <p class="text-muted" th:text="${#lists.size(entries) + (#lists.size(entries) == 1 ? ' entry' : ' entries') + ' found, newest first.'}"></p>
+                                <p class="text-muted" th:text="${total + (total == 1 ? ' entry' : ' entries') + ' found, newest first.'}"></p>
                                 <div class="table-responsive">
                                     <table class="table table-bordered table-striped">
                                         <thead>
@@ -103,6 +103,13 @@
                                         </tr>
                                         </tbody>
                                     </table>
+                                </div>
+                                <div th:if="${pages > 1}" class="m-t-20">
+                                    <a th:if="${filter.page > 0}" class="btn btn-secondary"
+                                       th:href="@{/manager/audit-log(username=${filter.username},action=${filter.action},from=${filter.from},to=${filter.to},keyword=${filter.keyword},page=${filter.page - 1})}">Previous</a>
+                                    <span th:text="${'Page ' + (filter.page + 1) + ' of ' + pages}"></span>
+                                    <a th:if="${filter.page + 1 < pages}" class="btn btn-secondary"
+                                       th:href="@{/manager/audit-log(username=${filter.username},action=${filter.action},from=${filter.from},to=${filter.to},keyword=${filter.keyword},page=${filter.page + 1})}">Next</a>
                                 </div>
                             </div>
                         </div>

@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import site.easy.to.build.crm.entity.*;
 import site.easy.to.build.crm.google.service.gmail.GoogleGmailApiService;
+import site.easy.to.build.crm.service.audit.AuditLogService;
 import site.easy.to.build.crm.service.role.RoleService;
 import site.easy.to.build.crm.service.user.UserProfileService;
 import site.easy.to.build.crm.service.user.UserService;
@@ -22,9 +23,10 @@ import site.easy.to.build.crm.util.AuthenticationUtils;
 import site.easy.to.build.crm.util.EmailTokenUtils;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Controller
 public class ManagerController {
@@ -35,10 +37,12 @@ public class ManagerController {
     private final GoogleGmailApiService googleGmailApiService;
     private final RoleService roleService;
     private final PasswordEncoder passwordEncoder;
+    private final AuditLogService auditLogService;
 
     @Autowired
     public ManagerController(AuthenticationUtils authenticationUtils, UserProfileService userProfileService, UserService userService,
-                             Environment environment, GoogleGmailApiService googleGmailApiService, RoleService roleService, PasswordEncoder passwordEncoder) {
+                             Environment environment, GoogleGmailApiService googleGmailApiService, RoleService roleService, PasswordEncoder passwordEncoder,
+                             AuditLogService auditLogService) {
         this.authenticationUtils = authenticationUtils;
         this.userProfileService = userProfileService;
         this.userService = userService;
@@ -46,6 +50,7 @@ public class ManagerController {
         this.googleGmailApiService = googleGmailApiService;
         this.roleService = roleService;
         this.passwordEncoder = passwordEncoder;
+        this.auditLogService = auditLogService;
     }
 
     @GetMapping("/manager/all-users")
@@ -148,6 +153,8 @@ public class ManagerController {
         userProfile.setFirstName(name);
         userProfile.setUser(createdUser);
         userProfileService.save(userProfile);
+        auditLogService.record(authentication, "CREATE_USER", "User #" + createdUser.getId(),
+                createdUser.getUsername() + ", " + role.get().getName());
         return "redirect:/manager/all-users";
     }
 
@@ -195,6 +202,8 @@ public class ManagerController {
         session.removeAttribute(sessionName);
 
         User employee = userService.findById(employeeId);
+        String oldStatus = employee.getStatus();
+        String oldRole = employee.getRoles().stream().map(Role::getName).collect(Collectors.joining(", "));
         employee.setStatus(user.getStatus());
         employee.setUpdatedAt(LocalDateTime.now());
         Optional<Role> role = roleService.findById(roleId);
@@ -203,10 +212,19 @@ public class ManagerController {
             return "error/400";
         }
 
-        List<Role> roles = new ArrayList<>();
-        roles.add(role.get());
-        employee.setRoles(roles);
         userService.save(employee);
+        String newRole = role.get().getName();
+        roleService.assignRole(employeeId, newRole);
+
+        String target = "User #" + employeeId;
+        if(!oldRole.equals(newRole)) {
+            auditLogService.record(authentication, "CHANGE_USER_ROLE", target,
+                    employee.getUsername() + ": " + oldRole + " to " + newRole);
+        }
+        if(!Objects.equals(oldStatus, employee.getStatus())) {
+            auditLogService.record(authentication, "CHANGE_USER_STATUS", target,
+                    employee.getUsername() + ": " + oldStatus + " to " + employee.getStatus());
+        }
         return "redirect:/manager/all-users";
     }
 

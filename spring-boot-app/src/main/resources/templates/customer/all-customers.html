@@ -81,6 +81,11 @@
                                 </h3><span th:text="${bindingResult.getFieldError('failedErrorMessage').defaultMessage}"></span>
                             </div>
                             <h4 class="card-title">Customers</h4>
+                            <div th:if="${#authorization.expression('hasRole(''ROLE_MANAGER'')')}">
+                                <a th:href="${home + 'employee/customer/manager/duplicates'}" class="btn btn-info">Find Duplicates</a>
+                                <a th:href="${home + 'employee/customer/manager/import'}" class="btn btn-info">Import CSV</a>
+                                <a th:href="${home + 'employee/customer/manager/export'}" class="btn btn-info">Export CSV</a>
+                            </div>
                             <div class="table-responsive m-t-40">
                                 <table id="config-table" class="table display table-bordered table-striped no-wrap">
                                     <thead>

@@ -1,0 +1,19 @@
+name,email,phone,address,city,state,country,position
+Ahmad Faiz,ahmad.faiz@example.com,012-345 6789,"12, Jalan Ampang",Kuala Lumpur,Wilayah Persekutuan,Malaysia,Manager
+Ahmad Faiz bin Omar,faiz.omar@example.com,+60 12-345 6789,,Petaling Jaya,Selangor,Malaysia,Director
+Nurul Aina,nurul.aina@example.com,013-222 3344,"5, Jalan Bukit",Ipoh,Perak,Malaysia,Executive
+nurul  aina,aina.work@example.com,014-555 6677,,Ipoh,Perak,Malaysia,Manager
+Lim Wei Jie,weijie@example.com,016-700 8001,"8, Lebuh Chulia",George Town,Penang,Malaysia,Engineer
+Lim WJ,wj.lim@example.com,+6016 700 8001,,George Town,Penang,Malaysia,Senior Engineer
+lim wj,limwj.home@example.com,017-900 1002,,Butterworth,Penang,Malaysia,
+Priya Nair,priya.nair@example.com,018-311 4455,"21, Jalan Telawi",Kuala Lumpur,Wilayah Persekutuan,Malaysia,Manager
+Priya N.,priya.old@example.com,019-311 9900,,Kuala Lumpur,Wilayah Persekutuan,Malaysia,Executive
+Chong Mei Yee,meiyee@example.com,011-1234 5678,,Johor Bahru,Johor,Malaysia,Manager
+Rachel Tan,rachel.tan@example.com,+65 6123 4567,"10, Orchard Road",Singapore,,Singapore,Director
+Budi Santoso,budi@example.com,+62 21 555 0101,,Jakarta,DKI Jakarta,Indonesia,Manager
+,no.name@example.com,012-000 0001,,Kuala Lumpur,,Malaysia,
+No Email,,012-000 0002,,Kuala Lumpur,,Malaysia,
+Wrong Email,not-an-email,012-000 0003,,Kuala Lumpur,,Malaysia,
+Repeated Email,meiyee@example.com,012-000 0004,,Kuala Lumpur,,Malaysia,
+No Country,no.country@example.com,012-000 0005,,Kuala Lumpur,,,
+Wrong Phone,wrong.phone@example.com,call me,,Kuala Lumpur,,Malaysia,

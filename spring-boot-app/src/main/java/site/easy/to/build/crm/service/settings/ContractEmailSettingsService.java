@@ -24,4 +24,12 @@ public class ContractEmailSettingsService {
     public ContractEmailSettings findByCustomerId(int customerId) {
         return contractEmailSettingsRepository.findByCustomerLoginInfoId(customerId);
     }
+
+    /** Deletes the notification settings of a customer login, if there are any. */
+    public void deleteByCustomerId(int customerId) {
+        ContractEmailSettings settings = contractEmailSettingsRepository.findByCustomerLoginInfoId(customerId);
+        if (settings != null) {
+            contractEmailSettingsRepository.delete(settings);
+        }
+    }
 }

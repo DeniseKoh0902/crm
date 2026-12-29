@@ -161,6 +161,10 @@ public class DuplicateCustomerServiceImpl implements DuplicateCustomerService {
         if (keepId == removeId) {
             throw new IllegalArgumentException("Select two different customers to merge.");
         }
+        require(keepId);
+        require(removeId);
+        // Moving the leads clears the loaded entities, so it is done before the customers are loaded for the changes below.
+        int leads = leadService.moveToCustomer(removeId, keepId);
         Customer keep = require(keepId);
         Customer remove = require(removeId);
 
@@ -177,7 +181,6 @@ public class DuplicateCustomerServiceImpl implements DuplicateCustomerService {
         }
         customerService.save(keep);
 
-        int leads = leadService.moveToCustomer(remove, keep);
         int tickets = ticketService.moveToCustomer(remove, keep);
         int contracts = contractService.moveToCustomer(remove, keep);
 

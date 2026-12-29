@@ -82,4 +82,9 @@ public class ContractServiceImpl implements ContractService {
     public int moveToCustomer(Customer from, Customer to) {
         return contractRepository.moveToCustomer(from, to);
     }
+
+    @Override
+    public Contract findByLeadId(int leadId) {
+        return contractRepository.findByLeadId(leadId);
+    }
 }

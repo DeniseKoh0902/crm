@@ -96,7 +96,7 @@ class DuplicateCustomerServiceImplTest {
         Customer remove = withLogin(customer(12, "Ali Abu", "abu@x.com", "022"), 120);
         when(customerService.findById(7)).thenReturn(keep);
         when(customerService.findById(12)).thenReturn(remove);
-        when(leadService.moveToCustomer(remove, keep)).thenReturn(1);
+        when(leadService.moveToCustomer(12, 7)).thenReturn(1);
         when(ticketService.moveToCustomer(remove, keep)).thenReturn(1);
         when(contractService.moveToCustomer(remove, keep)).thenReturn(2);
 
@@ -107,7 +107,7 @@ class DuplicateCustomerServiceImplTest {
         assertThat(keep.getEmail()).isEqualTo("abu@x.com");
         assertThat(keep.getCustomerLoginInfo().getEmail()).isEqualTo("abu@x.com");
         InOrder order = inOrder(leadService, leadSettings, customerService, loginService);
-        order.verify(leadService).moveToCustomer(remove, keep);
+        order.verify(leadService).moveToCustomer(12, 7);
         order.verify(leadSettings).deleteByCustomerId(120);
         order.verify(customerService).delete(remove);
         order.verify(loginService).delete(remove.getCustomerLoginInfo());

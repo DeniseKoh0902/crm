@@ -1,10 +1,10 @@
 package site.easy.to.build.crm.repository;
 
 import org.springframework.data.jpa.repository.Modifying;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import site.easy.to.build.crm.entity.Contract;
 import site.easy.to.build.crm.entity.Customer;
@@ -33,4 +33,7 @@ public interface ContractRepository extends JpaRepository<Contract, Integer> {
     @Modifying(flushAutomatically = true)
     @Query("update Contract r set r.customer = :to where r.customer = :from")
     int moveToCustomer(@Param("from") Customer from, @Param("to") Customer to);
+
+    @Query("select c from Contract c where c.lead.leadId = :leadId")
+    Contract findByLeadId(@Param("leadId") int leadId);
 }

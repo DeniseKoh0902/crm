@@ -107,6 +107,18 @@ class LeadControllerTest {
         mvc = MockMvcBuilders.standaloneSetup(controller).build();
     }
 
+    // ---- details page (UC-6.1) ----
+
+    @Test
+    void detailsPageShowsTheHistory() throws Exception {
+        List<LeadAction> history = List.of(new LeadAction("Pipeline stage changed from NEW to QUALIFIED", SCORED_AT, storedLead));
+        when(leadActionService.history(10)).thenReturn(history);
+
+        mvc.perform(get("/employee/lead/show/10").principal(loginAs(employee, "ROLE_EMPLOYEE")))
+                .andExpect(view().name("lead/show-details"))
+                .andExpect(model().attribute("history", history));
+    }
+
     // ---- create ----
 
     @Test

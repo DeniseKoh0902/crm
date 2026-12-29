@@ -1,22 +1,37 @@
 package site.easy.to.build.crm.service.lead;
 
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import site.easy.to.build.crm.entity.Customer;
 import site.easy.to.build.crm.repository.LeadRepository;
 import site.easy.to.build.crm.entity.Lead;
+import site.easy.to.build.crm.entity.LeadAction;
+import site.easy.to.build.crm.entity.PipelineStage;
+import site.easy.to.build.crm.service.contract.ContractService;
 
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.NoSuchElementException;
 
 @Service
 public class LeadServiceImpl implements LeadService {
 
-    private final LeadRepository leadRepository;
+    private static final int BOARD_PAGE_SIZE = 50;
+    private static final int MAX_HISTORY_LENGTH = 255;
 
-    public LeadServiceImpl(LeadRepository leadRepository) {
+    private final LeadRepository leadRepository;
+    private final LeadActionService leadActionService;
+    private final ContractService contractService;
+
+    public LeadServiceImpl(LeadRepository leadRepository, LeadActionService leadActionService, ContractService contractService) {
         this.leadRepository = leadRepository;
+        this.leadActionService = leadActionService;
+        this.contractService = contractService;
     }
 
     @Override
@@ -97,8 +112,66 @@ public class LeadServiceImpl implements LeadService {
     }
 
     @Override
+    public Page<Lead> findPipelineLeads(int userId, boolean manager, int page) {
+        long leads = manager ? leadRepository.count() : leadRepository.countByEmployeeId(userId);
+        int lastPage = (int) Math.max(1, (leads + BOARD_PAGE_SIZE - 1) / BOARD_PAGE_SIZE);
+        int shownPage = Math.max(1, Math.min(page, lastPage));
+
+        Pageable pageable = PageRequest.of(shownPage - 1, BOARD_PAGE_SIZE, Sort.by("createdAt", "leadId").descending());
+        return manager ? leadRepository.findAll(pageable) : leadRepository.findPageByEmployeeId(userId, pageable);
+    }
+
+    @Override
     @Transactional
-    public int moveToCustomer(Customer from, Customer to) {
-        return leadRepository.moveToCustomer(from, to);
+    public void moveStage(int leadId, String stage, int userId, boolean manager) {
+        Lead lead = leadRepository.findForUpdate(leadId);
+        if (lead == null) {
+            throw new NoSuchElementException("Lead not found.");
+        }
+        if (!manager && (lead.getEmployee() == null || lead.getEmployee().getId() != userId)) {
+            throw new AccessDeniedException("The lead is not assigned to this employee.");
+        }
+        PipelineStage newStage = parseStage(stage);
+        if (!newStage.isOpen()) {
+            throw new IllegalArgumentException("Use the lead outcome controls to mark a lead as won or lost.");
+        }
+        PipelineStage oldStage = lead.getPipelineStage();
+        if (newStage == oldStage) {
+            return;
+        }
+        if (contractService.findByLeadId(leadId) != null) {
+            throw new IllegalArgumentException("A lead linked to a contract cannot change pipeline stage.");
+        }
+
+        lead.setPipelineStage(newStage);
+        if (oldStage == PipelineStage.LOST) {
+            lead.setLostReason(null);
+        }
+        leadRepository.save(lead);
+        recordHistory(lead, "Pipeline stage changed from " + oldStage + " to " + newStage);
+    }
+
+    @Override
+    @Transactional
+    public int moveToCustomer(int fromCustomerId, int toCustomerId) {
+        if (fromCustomerId == toCustomerId) {
+            return 0;
+        }
+        return leadRepository.moveToCustomer(fromCustomerId, toCustomerId);
+    }
+
+    private PipelineStage parseStage(String stage) {
+        for (PipelineStage value : PipelineStage.values()) {
+            if (value.name().equals(stage)) {
+                return value;
+            }
+        }
+        throw new IllegalArgumentException("Invalid pipeline stage.");
+    }
+
+    // Runs in the caller's transaction, so if this fails the change to the lead is rolled back too
+    private void recordHistory(Lead lead, String text) {
+        String action = text.substring(0, Math.min(text.length(), MAX_HISTORY_LENGTH));
+        leadActionService.save(new LeadAction(action, LocalDateTime.now(), lead));
     }
 }

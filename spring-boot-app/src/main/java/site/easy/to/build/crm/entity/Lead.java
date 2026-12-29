@@ -5,6 +5,7 @@ import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
+import org.hibernate.annotations.DynamicUpdate;
 import org.springframework.format.annotation.DateTimeFormat;
 
 import java.math.BigDecimal;
@@ -14,6 +15,7 @@ import java.util.List;
 
 @Entity
 @Table(name = "trigger_lead")
+@DynamicUpdate // write only changed columns, so editing a lead cannot undo a stage move made at the same time
 public class Lead {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

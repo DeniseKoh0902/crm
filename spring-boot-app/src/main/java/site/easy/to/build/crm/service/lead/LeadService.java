@@ -1,5 +1,6 @@
 package site.easy.to.build.crm.service.lead;
 
+import org.springframework.data.domain.Page;
 import site.easy.to.build.crm.entity.Customer;
 import site.easy.to.build.crm.entity.Lead;
 
@@ -32,6 +33,23 @@ public interface LeadService {
     List<Lead> getRecentCustomerLeads(int customerId, int limit);
     public void deleteAllByCustomer(Customer customer);
 
-    /** Gives every lead of one customer to another customer and returns how many were moved (UC-3 merge). */
-    int moveToCustomer(Customer from, Customer to);
+    /**
+     * One page of the pipeline board, newest lead first. A manager sees all leads, an employee only assigned ones.
+     * The first page is 1. A page number outside the range gives the first or the last page.
+     */
+    Page<Lead> findPipelineLeads(int userId, boolean manager, int page);
+
+    /**
+     * Moves a lead to another open stage and records it in the lead history, in one transaction (UC-6, UC-6.1).
+     * @throws java.util.NoSuchElementException if the lead does not exist
+     * @throws org.springframework.security.access.AccessDeniedException if the user may not act on the lead
+     * @throws IllegalArgumentException with the message to show, if the move is not allowed
+     */
+    void moveStage(int leadId, String stage, int userId, boolean manager);
+
+    /**
+     * Moves all leads of one customer to another and returns how many were moved. For the customer merge (UC-3).
+     * Joins the caller's transaction and clears the loaded entities, so load both customers again afterwards.
+     */
+    int moveToCustomer(int fromCustomerId, int toCustomerId);
 }

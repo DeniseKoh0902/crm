@@ -3,7 +3,8 @@ package site.easy.to.build.crm.service.audit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import site.easy.to.build.crm.entity.AuditLog;
@@ -72,14 +73,15 @@ class AuditLogServiceImplTest {
     @SuppressWarnings("unchecked")
     void searchReturnsRepositoryResultsNewestFirst() {
         List<AuditLog> rows = List.of(new AuditLog());
-        when(repository.findAll(any(Specification.class), any(Sort.class))).thenReturn(rows);
+        when(repository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(new PageImpl<>(rows));
 
         List<AuditLog> result = service.search(new AuditFilter("denise", "LOGIN", null, null, null));
 
-        ArgumentCaptor<Sort> sort = ArgumentCaptor.forClass(Sort.class);
-        verify(repository).findAll(any(Specification.class), sort.capture());
-        assertThat(result).isSameAs(rows);
-        assertThat(sort.getValue().getOrderFor("createdAt").isDescending()).isTrue();
+        ArgumentCaptor<Pageable> page = ArgumentCaptor.forClass(Pageable.class);
+        verify(repository).findAll(any(Specification.class), page.capture());
+        assertThat(result).isEqualTo(rows);
+        assertThat(page.getValue().getPageSize()).isEqualTo(50);
+        assertThat(page.getValue().getSort().getOrderFor("createdAt").isDescending()).isTrue();
     }
 
     @Test
@@ -90,6 +92,6 @@ class AuditLogServiceImplTest {
         assertThatThrownBy(() -> service.search(filter))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("End date must be on or after the start date.");
-        verify(repository, never()).findAll(any(Specification.class), any(Sort.class));
+        verify(repository, never()).findAll(any(Specification.class), any(Pageable.class));
     }
 }

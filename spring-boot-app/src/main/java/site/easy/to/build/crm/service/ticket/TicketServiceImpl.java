@@ -1,5 +1,6 @@
 package site.easy.to.build.crm.service.ticket;
 
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -89,5 +90,11 @@ public class TicketServiceImpl implements TicketService{
     @Override
     public void deleteAllByCustomer(Customer customer) {
         ticketRepository.deleteAllByCustomer(customer);
+    }
+
+    @Override
+    @Transactional
+    public int moveToCustomer(Customer from, Customer to) {
+        return ticketRepository.moveToCustomer(from, to);
     }
 }

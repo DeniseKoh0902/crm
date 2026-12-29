@@ -24,4 +24,12 @@ public class TicketEmailSettingsService {
     public TicketEmailSettings findByCustomerId(int customerId) {
         return ticketEmailSettingsRepository.findByCustomerLoginInfoId(customerId);
     }
+
+    /** Deletes the notification settings of a customer login, if there are any. */
+    public void deleteByCustomerId(int customerId) {
+        TicketEmailSettings settings = ticketEmailSettingsRepository.findByCustomerLoginInfoId(customerId);
+        if (settings != null) {
+            ticketEmailSettingsRepository.delete(settings);
+        }
+    }
 }

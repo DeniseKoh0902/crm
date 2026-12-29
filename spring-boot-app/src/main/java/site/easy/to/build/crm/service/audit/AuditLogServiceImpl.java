@@ -2,6 +2,7 @@ package site.easy.to.build.crm.service.audit;
 
 import jakarta.persistence.criteria.Expression;
 import jakarta.persistence.criteria.Predicate;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.core.Authentication;
@@ -51,7 +52,12 @@ public class AuditLogServiceImpl implements AuditLogService {
             throw new IllegalArgumentException("End date must be on or after the start date.");
         }
         Sort newestFirst = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
-        return auditLogRepository.findAll(matching(f), newestFirst);
+        return auditLogRepository.findAll(matching(f), PageRequest.of(f.getPage(), PAGE_SIZE, newestFirst)).getContent();
+    }
+
+    @Override
+    public long count(AuditFilter filter) {
+        return auditLogRepository.count(matching(filter == null ? new AuditFilter() : filter));
     }
 
     /** Builds the WHERE clause from the filters that are set. */

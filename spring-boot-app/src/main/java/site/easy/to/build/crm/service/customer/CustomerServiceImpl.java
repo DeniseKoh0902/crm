@@ -23,6 +23,11 @@ public class CustomerServiceImpl implements CustomerService {
     }
 
     @Override
+    public Customer findById(int customerId) {
+        return customerRepository.findByCustomerId(customerId);
+    }
+
+    @Override
     public Customer findByEmail(String email) {
         return customerRepository.findByEmail(email);
     }

@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+
+<div th:insert="~{/general/head.html}"></div>
+
+<!-- Editable CSS -->
+<link rel="stylesheet" type="text/css" th:href="@{/css/dataTables.bootstrap4.css}">
+<link rel="stylesheet" type="text/css" th:href="@{/css/responsive.dataTables.min.css}">
+<!-- Custom CSS -->
+<link th:href="@{/css/style.min.css}" rel="stylesheet">
+</head>
+
+<body class="skin-blue fixed-layout">
+<div class="preloader">
+    <div class="loader">
+        <div class="loader__figure"></div>
+        <p class="loader__label">CRM</p>
+    </div>
+</div>
+<div id="main-wrapper">
+    <div th:insert="~{/general/header.html}"></div>
+    <div th:insert="~{/general/left-sidebar.html}"></div>
+
+    <div class="page-wrapper">
+        <div class="container-fluid">
+            <div th:insert="~{/general/page-titles.html}"></div>
+
+            <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
+            <div th:if="${errorMessage}" class="alert alert-danger" th:text="${errorMessage}"></div>
+
+            <!-- UC-3 steps 2-7 -->
+            <div class="card" th:with="a=${comparison.first()}, b=${comparison.second()}, idA=${comparison.first().customer().customerId}, idB=${comparison.second().customer().customerId}">
+                <div class="card-body">
+                    <h4 class="card-title">Merge Customers</h4>
+                    <h6 class="card-subtitle" th:text="${keep == null ? 'Choose the record to keep.' : 'Keeping customer #' + keep + '. Where the values differ, choose the one to keep.'}"></h6>
+                    <form th:action="${home + 'employee/customer/manager/merge'}" method="post">
+                        <input type="hidden" name="keepId" th:if="${keep != null}" th:value="${keep}">
+                        <input type="hidden" name="removeId" th:if="${keep != null}" th:value="${remove}">
+                        <div class="table-responsive">
+                            <table class="table table-bordered">
+                                <thead>
+                                <tr>
+                                    <th></th>
+                                    <th th:each="id : ${ {idA, idB} }">
+                                        <span th:text="${'Customer #' + id}"></span>
+                                        <span th:if="${keep == id}" class="label label-success">Keep</span>
+                                        <span th:if="${remove == id}" class="label label-danger">Will be deleted</span>
+                                        <a th:if="${keep != id}" class="btn btn-sm btn-info"
+                                           th:href="@{/employee/customer/manager/merge(ids=${idA},ids=${idB},keep=${id})}">Keep this record</a>
+                                    </th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                <tr th:each="f : ${comparison.fields()}" th:classappend="${f.different()} ? 'table-warning'">
+                                    <th th:text="${f.label()}"></th>
+                                    <td th:each="id : ${ {idA, idB} }" th:with="value=${id == idA ? f.first() : f.second()}">
+                                        <th:block th:if="${keep != null and f.different()}">
+                                            <input type="radio" th:id="${f.key() + '-' + id}" th:name="${'from-' + f.key()}"
+                                                   th:value="${id}" th:checked="${id == keep}">
+                                            <label th:for="${f.key() + '-' + id}" th:text="${#strings.isEmpty(value) ? '(empty)' : value}"></label>
+                                        </th:block>
+                                        <span th:unless="${keep != null and f.different()}" th:text="${value}"></span>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <th>Date created</th>
+                                    <td th:text="${a.customer().createdAt == null ? '' : #temporals.format(a.customer().createdAt, 'yyyy-MM-dd HH:mm')}"></td>
+                                    <td th:text="${b.customer().createdAt == null ? '' : #temporals.format(b.customer().createdAt, 'yyyy-MM-dd HH:mm')}"></td>
+                                </tr>
+                                <tr><th>Leads</th><td th:text="${a.leads()}"></td><td th:text="${b.leads()}"></td></tr>
+                                <tr><th>Tickets</th><td th:text="${a.tickets()}"></td><td th:text="${b.tickets()}"></td></tr>
+                                <tr><th>Contracts</th><td th:text="${a.contracts()}"></td><td th:text="${b.contracts()}"></td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <button th:if="${keep != null}" type="button" class="btn btn-info" data-toggle="modal" data-target="#confirm-merge">Merge Customers</button>
+                        <a th:href="${home + 'employee/customer/manager/duplicates'}" class="btn btn-secondary">Back to duplicates</a>
+
+                        <div th:if="${keep != null}" class="modal" id="confirm-merge" tabindex="-1" role="dialog">
+                            <div class="modal-dialog" role="document">
+                                <div class="modal-content">
+                                    <div class="modal-body"
+                                         th:text="${'Customer #' + remove + ' will be deleted. Its leads, tickets and contracts will move to Customer #' + keep + '. This cannot be undone.'}"></div>
+                                    <div class="modal-footer">
+                                        <a th:href="${home + 'employee/customer/manager/duplicates'}" class="btn btn-secondary">Cancel</a>
+                                        <button type="submit" class="btn btn-danger">Confirm</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <div th:insert="~{/general/right-sidebar.html}"></div>
+        </div>
+    </div>
+    <div th:insert="~{/general/footer.html}"></div>
+</div>
+
+<script th:inline="javascript">
+    var home = /*[[${home}]]*/ null;
+</script>
+<script th:src="@{/js/library/jquery-3.2.1.min.js}" type="text/javascript"></script>
+<script th:src="@{/js/library/popper.min.js}" type="text/javascript"></script>
+<script th:src="@{/js/library/bootstrap.min.js}" type="text/javascript"></script>
+<script th:src="@{/js/library/perfect-scrollbar.jquery.min.js}" type="text/javascript"></script>
+<script th:src="@{/js/library/waves.js}" type="text/javascript"></script>
+<script th:src="@{/js/library/sidebarmenu.js}" type="text/javascript"></script>
+<script th:src="@{/js/library/sticky-kit.min.js}"></script>
+<script th:src="@{/js/library/jquery.sparkline.min.js}" type="text/javascript"></script>
+<script th:src="@{/js/library/custom.min.js}" type="text/javascript"></script>
+</body>
+</html>

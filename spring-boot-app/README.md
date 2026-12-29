@@ -8,7 +8,7 @@ The OSGi version of the same application is in the `osgi-app` folder next to thi
  
 | Module | Owner | New or modified features | Status |
 | --- | --- | --- | --- |
-| 1 Customer and User Management | Denise Koh Wei Sin | Segments, duplicate detection, merge, CSV import/export, audit log | In progress: audit log (UC-5) built and unit-tested |
+| 1 Customer and User Management | Denise Koh Wei Sin | Segments, duplicate detection, merge, CSV import/export, audit log | Built and tested: segments (UC-1), duplicate detection (UC-2), merge (UC-3), CSV import and export (UC-4), audit log (UC-5) |
 | 2 Sales Pipeline | Shaif Ahmad Bin Tufail Ahmad | Pipeline stages and history, lead scoring, convert to contract, win/loss, forecast | In progress: pipeline fields (PR 1), pipeline board and stage history (UC-6, UC-6.1) built and tested |
 | 3 Customer Support | Shahir Izzat Danial Bin Mohd Aziz Shah | Status transitions and history, SLA, auto-escalation, survey, knowledge base | In progress: status changes (UC-11), status history (UC-11.1), SLA deadlines (UC-12) and knowledge base search (UC-15) built and unit-tested |
 | 4 Contract Management | Xie Jia | Approval, versions, renewal and expiry alerts, value report | Not started |
@@ -140,13 +140,13 @@ Put a manager-only page under `/manager/...` (e.g. `/manager/audit-log`) and sta
  
 ## Adding a feature
  
-Example: a `CustomerSegmentService` page for Module 1. Use the audit log files as a working example of every step.
+Example: the customer segment pages of Module 1 (UC-1).
  
 1. **Table:** add `CREATE TABLE IF NOT EXISTS customer_segment (...)` to `schema.sql`.
-2. **Entity:** `entity/CustomerSegment.java` with `@Entity`, `@Table(name = "customer_segment")` and `@Column` on each field.
-3. **Repository:** `repository/CustomerSegmentRepository.java` extending `JpaRepository<CustomerSegment, Integer>`. Add query methods by name if needed, e.g. `List<CustomerSegment> findByName(String name)`.
+2. **Entity:** `entity/Segment.java` with `@Entity`, `@Table(name = "customer_segment")` and `@Column` on each field.
+3. **Repository:** `repository/SegmentRepository.java` extending `JpaRepository<Segment, Integer>`. Add query methods by name if needed, e.g. `Segment findByNameIgnoreCase(String name)`.
 4. **Service:** `service/segment/CustomerSegmentService.java` (interface) and `CustomerSegmentServiceImpl.java` (`@Service`), receiving the repository and any other services through the constructor. Put the business rules here, not in the controller.
-5. **Controller:** `controller/CustomerSegmentController.java` (`@Controller`) with `@GetMapping` / `@PostMapping` methods that call the service and return a template name.
+5. **Controller:** add `@GetMapping` / `@PostMapping` methods that call the service and return a template name to the controller named in the component diagram (here `CustomerController`).
 6. **Page:** `templates/segment/segments.html`, copied from an existing page so the header and sidebar stay the same. Add a menu link in `left-sidebar.html`.
 7. **Audit log:** record important actions with `auditLogService.record(authentication, "CREATE_SEGMENT", "Segment #" + id, details)`. The action names are listed in `AuditLogService.ACTIONS`.
 8. **Test:** add a unit test in `src/test/java/.../service/segment/`.
@@ -201,7 +201,6 @@ This application starts from the open-source CRM by wp-ahmed ([github.com/wp-ahm
  
 ## Known limitations
  
-- Module 1 features other than the audit log are not built yet.
+- A segment that a campaign uses cannot be deleted only once the Module 5 campaign table has a foreign key to `customer_segment.id`.
 - The Google features need valid Google OAuth credentials and are outside the assessed modules.
-- The audit log page has been built and unit-tested; check it in the browser after setting up the database.
  

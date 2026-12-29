@@ -89,24 +89,11 @@
                                     <span class="text-danger font-weight-bold" th:if="${#fields.hasErrors('description')}" th:errors="*{description}" autocomplete="off"></span>
                                 </div>
 
-                                <label class="m-t-20" for="status">status:</label>
-                                <div class="input-group">
-                                    <select id="status" th:field="*{status}" class="form-control">
-                                        <option th:selected="${ticket.status == 'open' ? 'selected' : ''}" value="open">Open</option>
-                                        <option th:selected="${ticket.status == 'assigned' ? 'selected' : ''}" value="assigned">Assigned</option>
-                                        <option th:selected="${ticket.status == 'on-hold' ? 'selected' : ''}" value="on-hold">On Hold</option>
-                                        <option th:selected="${ticket.status == 'in-progress' ? 'selected' : ''}" value="in-progress">In Progress</option>
-                                        <option th:selected="${ticket.status == 'resolved' ? 'selected' : ''}" value="resolved">Resolved</option>
-                                        <option th:selected="${ticket.status == 'closed' ? 'selected' : ''}" value="closed">Closed</option>
-                                        <option th:selected="${ticket.status == 'reopened' ? 'selected' : ''}" value="reopened">Reopened</option>
-                                        <option th:selected="${ticket.status == 'pending-customer-response' ? 'selected' : ''}" value="pending-customer-response">Pending Customer Response</option>
-                                        <option th:selected="${ticket.status == 'escalated' ? 'selected' : ''}" value="escalated">Escalated</option>
-                                        <option th:selected="${ticket.status == 'archived' ? 'selected' : ''}" value="archived">Archived</option>
-                                    </select>
-                                </div>
-                                <div class="input-group">
-                                    <span class="text-danger font-weight-bold" th:if="${#fields.hasErrors('status')}" th:errors="*{status}"></span>
-                                </div>
+                                <!-- Read-only. The hidden field only satisfies validation: the server keeps the status from the database -->
+                                <p class="m-t-20">Status: <strong th:text="${ticket.status}"></strong>
+                                    <a th:href="@{/employee/ticket/change-status/{id}(id=${ticket.ticketId})}">Change Status</a>
+                                </p>
+                                <input type="hidden" name="status" th:value="${ticket.status}">
 
                                 <label class="m-t-20" for="priority">Priority:</label>
                                 <div class="input-group">

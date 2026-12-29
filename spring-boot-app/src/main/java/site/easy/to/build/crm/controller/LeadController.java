@@ -129,6 +129,7 @@ public class LeadController {
 
         model.addAttribute("lead", lead);
         model.addAttribute("event", eventDisplay);
+        model.addAttribute("history", leadActionService.history(id));
         model.addAttribute("attachments", attachments);
         return "lead/show-details";
     }

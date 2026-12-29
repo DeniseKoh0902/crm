@@ -5,6 +5,9 @@ import jakarta.persistence.metamodel.EntityType;
 import jakarta.persistence.metamodel.Metamodel;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -14,13 +17,19 @@ import org.springframework.ui.ExtendedModelMap;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
 import site.easy.to.build.crm.entity.Customer;
+import site.easy.to.build.crm.entity.CustomerLoginInfo;
 import site.easy.to.build.crm.entity.Ticket;
 import site.easy.to.build.crm.entity.TicketStatusHistory;
+import site.easy.to.build.crm.entity.TicketSurvey;
 import site.easy.to.build.crm.entity.User;
+import site.easy.to.build.crm.entity.settings.TicketEmailSettings;
 import site.easy.to.build.crm.google.service.gmail.GoogleGmailApiService;
 import site.easy.to.build.crm.service.customer.CustomerService;
+import site.easy.to.build.crm.service.email.EmailException;
+import site.easy.to.build.crm.service.email.EmailService;
 import site.easy.to.build.crm.service.settings.TicketEmailSettingsService;
 import site.easy.to.build.crm.service.ticket.SlaService;
+import site.easy.to.build.crm.service.ticket.SurveyService;
 import site.easy.to.build.crm.service.ticket.TicketService;
 import site.easy.to.build.crm.service.ticket.TicketStatusService;
 import site.easy.to.build.crm.service.user.UserService;
@@ -47,6 +56,9 @@ class TicketControllerTest {
     private TicketService ticketService;
     private TicketStatusService ticketStatusService;
     private SlaService slaService;
+    private EmailService emailService;
+    private SurveyService surveyService;
+    private TicketEmailSettingsService emailSettingsService;
     private AuthenticationUtils authenticationUtils;
     private UserService userService;
     private TicketController controller;
@@ -57,6 +69,9 @@ class TicketControllerTest {
         ticketService = mock(TicketService.class);
         ticketStatusService = mock(TicketStatusService.class);
         slaService = mock(SlaService.class);
+        emailService = mock(EmailService.class);
+        surveyService = mock(SurveyService.class);
+        emailSettingsService = mock(TicketEmailSettingsService.class);
         authenticationUtils = mock(AuthenticationUtils.class);
         userService = mock(UserService.class);
         CustomerService customerService = mock(CustomerService.class);
@@ -69,6 +84,11 @@ class TicketControllerTest {
         Customer customer = new Customer();
         customer.setCustomerId(7);
         customer.setUser(owner);
+        customer.setName("Ana");
+        customer.setEmail("ana@example.com");
+        CustomerLoginInfo customerLogin = new CustomerLoginInfo();
+        customerLogin.setId(70);
+        customer.setCustomerLoginInfo(customerLogin);
         when(customerService.findByCustomerId(7)).thenReturn(customer);
 
         // Ticket #5 in the database: closed, assigned to OWNER
@@ -78,7 +98,8 @@ class TicketControllerTest {
         when(ticketService.save(any())).thenAnswer(call -> call.getArgument(0));
 
         controller = new TicketController(ticketService, authenticationUtils, userService, customerService,
-                mock(TicketEmailSettingsService.class), mock(GoogleGmailApiService.class), emptyEntityManager(), ticketStatusService, slaService);
+                emailSettingsService, mock(GoogleGmailApiService.class), emptyEntityManager(), ticketStatusService, slaService,
+                emailService, surveyService, "http://localhost:8080/");
     }
 
     @Test
@@ -223,6 +244,88 @@ class TicketControllerTest {
 
         verify(slaService).setDeadlineForNewTicket(form);
         assertThat(form.getCreatedAt()).isNotNull();
+    }
+
+    // UC-14 "ticket resolved" email
+
+    @Test
+    void resolvedTicketSendsTheRatingLink() throws Exception {
+        changeTo("resolved");
+
+        ArgumentCaptor<String> subject = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<String> text = ArgumentCaptor.forClass(String.class);
+        verify(emailService).sendText(eq("ana@example.com"), subject.capture(), text.capture());
+        assertThat(subject.getValue()).contains("#5", "Printer", "resolved");
+        assertThat(text.getValue()).contains("#5", "Printer", "is resolved", "\nhttp://localhost:8080/customer/ticket/5\n");
+        assertThat(flash("successMessage")).isEqualTo("Status updated");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"open", "assigned", "in-progress", "on-hold", "pending-customer-response", "escalated", "reopened", "closed", "archived"})
+    void otherStatusesDoNotSendTheEmail(String status) {
+        changeTo(status);
+
+        verifyNoInteractions(emailService);
+    }
+
+    /** The settings page saves a box without a tick as null. */
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(booleans = {true, false})
+    void customerSettingDecidesAboutTheEmail(Boolean statusEmails) throws Exception {
+        TicketEmailSettings settings = new TicketEmailSettings();
+        settings.setStatus(statusEmails);
+        when(emailSettingsService.findByCustomerId(70)).thenReturn(settings);
+
+        changeTo("resolved");
+
+        verify(emailService, times(Boolean.TRUE.equals(statusEmails) ? 1 : 0)).sendText(any(), any(), any());
+        assertThat(flash("successMessage")).isEqualTo("Status updated");
+    }
+
+    @Test
+    void ratedTicketDoesNotSendTheEmail() {
+        when(surveyService.getSurvey(5)).thenReturn(new TicketSurvey());
+
+        changeTo("resolved");
+
+        verifyNoInteractions(emailService);
+        assertThat(flash("successMessage")).isEqualTo("Status updated");
+    }
+
+    @Test
+    void failedResolvedEmailKeepsTheStatusAndWarns() throws Exception {
+        doThrow(new EmailException("No mail server")).when(emailService).sendText(any(), any(), any());
+
+        String view = changeTo("resolved");
+
+        assertThat(view).isEqualTo("redirect:/employee/ticket/show-ticket/5");
+        assertThat(flash("warningMessage")).isEqualTo("Status updated, but the email to the customer could not be sent.");
+        assertThat(flash("successMessage")).isNull();
+        verify(ticketStatusService, times(1)).changeStatus(anyInt(), any(), any(), any());
+    }
+
+    @Test
+    void twoFailedEmailsShowOneWarning() throws Exception {
+        OAuth2AuthenticationToken google = mock(OAuth2AuthenticationToken.class);
+        when(authenticationUtils.getLoggedInUserId(google)).thenReturn(OWNER);
+        when(authenticationUtils.getOAuthUserFromAuthentication(google)).thenThrow(new IllegalStateException("Gmail error"));
+        doThrow(new EmailException("No mail server")).when(emailService).sendText(any(), any(), any());
+
+        changeTo("resolved", google);
+
+        verify(emailService).sendText(any(), any(), any());
+        assertThat(flash("warningMessage")).isEqualTo("Status updated, but the email to the customer could not be sent.");
+    }
+
+    private String changeTo(String status) {
+        return changeTo(status, login(OWNER, "ROLE_EMPLOYEE"));
+    }
+
+    private String changeTo(String status, Authentication authentication) {
+        when(ticketStatusService.changeStatus(5, status, "owner", null))
+                .thenReturn(new TicketStatusHistory(5, "in-progress", status, "owner", null, LocalDateTime.now()));
+        return controller.changeStatus(5, status, null, authentication, redirect);
     }
 
     /** Submits an edited form: status "open" and no createdAt. */

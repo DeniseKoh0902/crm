@@ -3,6 +3,7 @@ package site.easy.to.build.crm.controller;
 import jakarta.persistence.EntityManager;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.util.Pair;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -17,8 +18,11 @@ import site.easy.to.build.crm.entity.settings.TicketEmailSettings;
 import site.easy.to.build.crm.google.service.acess.GoogleAccessService;
 import site.easy.to.build.crm.google.service.gmail.GoogleGmailApiService;
 import site.easy.to.build.crm.service.customer.CustomerService;
+import site.easy.to.build.crm.service.email.EmailException;
+import site.easy.to.build.crm.service.email.EmailService;
 import site.easy.to.build.crm.service.settings.TicketEmailSettingsService;
 import site.easy.to.build.crm.service.ticket.SlaService;
+import site.easy.to.build.crm.service.ticket.SurveyService;
 import site.easy.to.build.crm.service.ticket.TicketService;
 import site.easy.to.build.crm.service.ticket.TicketStatusService;
 import site.easy.to.build.crm.service.user.UserService;
@@ -46,12 +50,16 @@ public class TicketController {
     private final EntityManager entityManager;
     private final TicketStatusService ticketStatusService;
     private final SlaService slaService;
+    private final EmailService emailService;
+    private final SurveyService surveyService;
+    private final String baseUrl;
 
 
     @Autowired
     public TicketController(TicketService ticketService, AuthenticationUtils authenticationUtils, UserService userService, CustomerService customerService,
                             TicketEmailSettingsService ticketEmailSettingsService, GoogleGmailApiService googleGmailApiService, EntityManager entityManager,
-                            TicketStatusService ticketStatusService, SlaService slaService) {
+                            TicketStatusService ticketStatusService, SlaService slaService, EmailService emailService,
+                            SurveyService surveyService, @Value("${app.base-url}") String baseUrl) {
         this.ticketService = ticketService;
         this.authenticationUtils = authenticationUtils;
         this.userService = userService;
@@ -61,6 +69,9 @@ public class TicketController {
         this.entityManager = entityManager;
         this.ticketStatusService = ticketStatusService;
         this.slaService = slaService;
+        this.emailService = emailService;
+        this.surveyService = surveyService;
+        this.baseUrl = baseUrl;
     }
 
     @GetMapping("/show-ticket/{id}")
@@ -122,10 +133,21 @@ public class TicketController {
         } catch (RuntimeException e) {
             warnings.add("Status updated, but the SLA deadline could not be set.");
         }
+        boolean emailFailed = false;
         try {
             Map<String, Pair<String, String>> changes = Map.of("status", Pair.of(change.getOldStatus(), change.getNewStatus()));
             sendChangeEmails(changes, userId, authentication, ticket.getCustomer());
         } catch (Exception e) {
+            emailFailed = true;
+        }
+        if("resolved".equals(change.getNewStatus())) {
+            try {
+                sendResolvedEmail(ticket);
+            } catch (Exception e) {
+                emailFailed = true;
+            }
+        }
+        if(emailFailed) {
             warnings.add("Status updated, but the email to the customer could not be sent.");
         }
         if(warnings.isEmpty()) {
@@ -398,6 +420,29 @@ public class TicketController {
         redirectAttributes.addFlashAttribute("errorMessage", errorMessage);
         redirectAttributes.addFlashAttribute("note", note);
         return "redirect:/employee/ticket/change-status/" + id;
+    }
+
+    /** UC-14: asks the customer to rate the support, unless the ticket is rated or the customer switched status emails off. */
+    private void sendResolvedEmail(Ticket ticket) throws EmailException {
+        Customer customer = ticket.getCustomer();
+        if(surveyService.getSurvey(ticket.getTicketId()) != null || !wantsStatusEmails(customer)) {
+            return;
+        }
+        String subject = "Ticket #" + ticket.getTicketId() + " is resolved: " + ticket.getSubject();
+        String text = "Hello " + customer.getName() + ",\n\n"
+                + "Your ticket #" + ticket.getTicketId() + " \"" + ticket.getSubject() + "\" is resolved.\n\n"
+                + "Please rate our support here:\n"
+                + baseUrl + "customer/ticket/" + ticket.getTicketId() + "\n";
+        emailService.sendText(customer.getEmail(), subject, text);
+    }
+
+    /** No saved settings means yes. The settings page saves a box without a tick as null, so null means no. */
+    private boolean wantsStatusEmails(Customer customer) {
+        if(customer.getCustomerLoginInfo() == null) {
+            return true;
+        }
+        TicketEmailSettings settings = ticketEmailSettingsService.findByCustomerId(customer.getCustomerLoginInfo().getId());
+        return settings == null || Boolean.TRUE.equals(settings.getStatus());
     }
 
     /** Emails can only be sent when the user logged in with Google and allowed Gmail access. */

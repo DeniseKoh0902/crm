@@ -607,6 +607,24 @@ VALUES
  'This article is a draft and is not ready for readers. The new rules will ask for a longer password. Every user will reset the password once a year. The start date is not decided yet.',
  1, 0, '2026-08-01 08:00:00');
 
+--
+-- Table structure for table `customer_segment` (Module 1, UC-1 Segment Customers)
+-- Only the rules are stored. A campaign table (Module 5) should reference `id` with a foreign key,
+-- which also stops a segment that is in use from being deleted.
+--
+
+CREATE TABLE IF NOT EXISTS `customer_segment` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `name` varchar(50) NOT NULL,
+  `country` varchar(255) DEFAULT NULL,
+  `state` varchar(255) DEFAULT NULL,
+  `city` varchar(255) DEFAULT NULL,
+  `position` varchar(255) DEFAULT NULL,
+  `created_at` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_customer_segment_name` (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;

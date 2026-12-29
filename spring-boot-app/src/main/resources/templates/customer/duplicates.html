@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+
+<div th:insert="~{/general/head.html}"></div>
+
+<!-- Editable CSS -->
+<link rel="stylesheet" type="text/css" th:href="@{/css/dataTables.bootstrap4.css}">
+<link rel="stylesheet" type="text/css" th:href="@{/css/responsive.dataTables.min.css}">
+<!-- Custom CSS -->
+<link th:href="@{/css/style.min.css}" rel="stylesheet">
+</head>
+
+<body class="skin-blue fixed-layout">
+<div class="preloader">
+    <div class="loader">
+        <div class="loader__figure"></div>
+        <p class="loader__label">CRM</p>
+    </div>
+</div>
+<div id="main-wrapper">
+    <div th:insert="~{/general/header.html}"></div>
+    <div th:insert="~{/general/left-sidebar.html}"></div>
+
+    <div class="page-wrapper">
+        <div class="container-fluid">
+            <div th:insert="~{/general/page-titles.html}"></div>
+
+            <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
+            <div th:if="${errorMessage}" class="alert alert-danger" th:text="${errorMessage}"></div>
+
+            <!-- UC-2 steps 6-7 -->
+            <div class="card">
+                <div class="card-body">
+                    <h4 class="card-title">Possible Duplicate Customers</h4>
+                    <h6 class="card-subtitle">Customers with the same email, phone or name. Nothing changes until you merge.</h6>
+                    <p th:if="${infoMessage}" class="text-muted" th:text="${infoMessage}"></p>
+                    <p th:if="${groups != null and #lists.isEmpty(groups)}" class="text-muted">No duplicate customers found.</p>
+                    <a th:href="${home + 'employee/customer/manager/all-customers'}" class="btn btn-secondary">Back to All Customers</a>
+                </div>
+            </div>
+            <div class="card" th:each="g, stat : ${groups}">
+                <div class="card-body">
+                    <h4 class="card-title" th:text="${'Group ' + stat.count}"></h4>
+                    <form th:action="${home + 'employee/customer/manager/merge'}" method="get">
+                        <p th:if="${#lists.size(g.members()) > 2}" class="text-muted">Select the two customers to merge first.</p>
+                        <div class="table-responsive">
+                            <table class="table table-bordered table-striped">
+                                <thead>
+                                <tr>
+                                    <th th:if="${#lists.size(g.members()) > 2}">Select</th>
+                                    <th>#</th><th>Name</th><th>Email</th><th>Phone</th><th>Country</th><th>Date created</th><th>Match</th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                <tr th:each="m : ${g.members()}" th:with="c=${m.customer()}">
+                                    <td th:if="${#lists.size(g.members()) > 2}">
+                                        <!-- The theme hides checkboxes without a label -->
+                                        <input type="checkbox" name="ids" th:id="${'select-' + c.customerId}" th:value="${c.customerId}">
+                                        <label th:for="${'select-' + c.customerId}"></label>
+                                    </td>
+                                    <td>
+                                        <input th:if="${#lists.size(g.members()) == 2}" type="hidden" name="ids" th:value="${c.customerId}">
+                                        <span th:text="${c.customerId}"></span>
+                                    </td>
+                                    <td th:text="${c.name}"></td>
+                                    <td th:text="${c.email}"></td>
+                                    <td th:text="${c.phone}"></td>
+                                    <td th:text="${c.country}"></td>
+                                    <td th:text="${c.createdAt == null ? '' : #temporals.format(c.createdAt, 'yyyy-MM-dd HH:mm')}"></td>
+                                    <td th:text="${#strings.listJoin(m.reasons(), ', ')}"></td>
+                                </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <button type="submit" class="btn btn-info">Merge</button>
+                    </form>
+                </div>
+            </div>
+
+            <div th:insert="~{/general/right-sidebar.html}"></div>
+        </div>
+    </div>
+    <div th:insert="~{/general/footer.html}"></div>
+</div>
+
+<script th:inline="javascript">
+    var home = /*[[${home}]]*/ null;
+</script>
+<script th:src="@{/js/library/jquery-3.2.1.min.js}" type="text/javascript"></script>
+<script th:src="@{/js/library/popper.min.js}" type="text/javascript"></script>
+<script th:src="@{/js/library/bootstrap.min.js}" type="text/javascript"></script>
+<script th:src="@{/js/library/perfect-scrollbar.jquery.min.js}" type="text/javascript"></script>
+<script th:src="@{/js/library/waves.js}" type="text/javascript"></script>
+<script th:src="@{/js/library/sidebarmenu.js}" type="text/javascript"></script>
+<script th:src="@{/js/library/sticky-kit.min.js}"></script>
+<script th:src="@{/js/library/jquery.sparkline.min.js}" type="text/javascript"></script>
+<script th:src="@{/js/library/custom.min.js}" type="text/javascript"></script>
+</body>
+</html>

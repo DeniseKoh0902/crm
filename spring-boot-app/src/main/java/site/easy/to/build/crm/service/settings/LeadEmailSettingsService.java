@@ -24,4 +24,12 @@ public class LeadEmailSettingsService {
     public LeadEmailSettings findByCustomerId(int customerId) {
         return leadEmailSettingsRepository.findByCustomerLoginInfoId(customerId);
     }
+
+    /** Deletes the notification settings of a customer login, if there are any. */
+    public void deleteByCustomerId(int customerId) {
+        LeadEmailSettings settings = leadEmailSettingsRepository.findByCustomerLoginInfoId(customerId);
+        if (settings != null) {
+            leadEmailSettingsRepository.delete(settings);
+        }
+    }
 }

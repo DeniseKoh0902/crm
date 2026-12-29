@@ -21,9 +21,15 @@ public interface AuditLogService {
     /** Same as {@link #record(String, String, String, String)}, taking the user from the login. */
     void record(Authentication authentication, String action, String target, String details);
 
+    /** Number of entries on one page of search results. */
+    int PAGE_SIZE = 50;
+
     /**
-     * Entries matching every filter that is set, newest first.
+     * One page of the entries matching every filter that is set, newest first.
      * @throws IllegalArgumentException if the end date is before the start date
      */
     List<AuditLog> search(AuditFilter filter);
+
+    /** Number of entries matching the filters on all pages. */
+    long count(AuditFilter filter);
 }

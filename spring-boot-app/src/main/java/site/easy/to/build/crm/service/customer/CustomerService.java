@@ -9,6 +9,8 @@ public interface CustomerService {
 
     public Customer findByCustomerId(int customerId);
 
+    public Customer findById(int customerId);
+
     public List<Customer> findByUserId(int userId);
 
     public Customer findByEmail(String email);

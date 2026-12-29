@@ -9,6 +9,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import site.easy.to.build.crm.entity.*;
 import site.easy.to.build.crm.google.model.gmail.Attachment;
+import site.easy.to.build.crm.service.audit.AuditLogService;
 import site.easy.to.build.crm.service.contract.ContractService;
 import site.easy.to.build.crm.service.customer.CustomerLoginInfoService;
 import site.easy.to.build.crm.service.customer.CustomerService;
@@ -34,7 +35,8 @@ public class CustomerProfileController {
     private final ContractService contractService;
     private final LeadService leadService;
     private final FileService fileService;
-    public CustomerProfileController(CustomerService customerService, AuthenticationUtils authenticationUtils, CustomerLoginInfoService customerLoginInfoService, UserService userService, TicketService ticketService, ContractService contractService, LeadService leadService, FileService fileService) {
+    private final AuditLogService auditLogService;
+    public CustomerProfileController(CustomerService customerService, AuthenticationUtils authenticationUtils, CustomerLoginInfoService customerLoginInfoService, UserService userService, TicketService ticketService, ContractService contractService, LeadService leadService, FileService fileService, AuditLogService auditLogService) {
         this.customerService = customerService;
         this.authenticationUtils = authenticationUtils;
         this.customerLoginInfoService = customerLoginInfoService;
@@ -43,6 +45,7 @@ public class CustomerProfileController {
         this.contractService = contractService;
         this.leadService = leadService;
         this.fileService = fileService;
+        this.auditLogService = auditLogService;
     }
 
     @GetMapping("/profile")
@@ -88,7 +91,9 @@ public class CustomerProfileController {
         customer.setCustomerLoginInfo(customerLoginInfo);
         customer.setEmail(customerLoginInfo.getEmail());
         customer.setUser(user);
-        customerService.save(customer);
+        Customer savedCustomer = customerService.save(customer);
+        auditLogService.record(authentication, "UPDATE_CUSTOMER", "Customer #" + savedCustomer.getCustomerId(),
+                savedCustomer.getName() + ", " + savedCustomer.getEmail());
         return "redirect:/customer/profile";
     }
 

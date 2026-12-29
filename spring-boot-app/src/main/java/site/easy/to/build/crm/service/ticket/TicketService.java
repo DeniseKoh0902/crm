@@ -33,4 +33,7 @@ public interface TicketService {
     long countByCustomerCustomerId(int customerId);
 
     void deleteAllByCustomer(Customer customer);
+
+    /** Gives every ticket of one customer to another customer and returns how many were moved (UC-3 merge). */
+    int moveToCustomer(Customer from, Customer to);
 }

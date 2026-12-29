@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+
+<div th:insert="~{/general/head.html}"></div>
+
+<!-- Custom CSS -->
+<link th:href="@{/css/style.min.css}" rel="stylesheet">
+</head>
+
+<body class="skin-blue fixed-layout">
+<div class="preloader">
+    <div class="loader">
+        <div class="loader__figure"></div>
+        <p class="loader__label">CRM</p>
+    </div>
+</div>
+<div id="main-wrapper">
+    <div th:insert="~{/general/header.html}"></div>
+    <div th:insert="~{/general/left-sidebar.html}"></div>
+
+    <div class="page-wrapper">
+        <div class="container-fluid">
+            <div th:insert="~{/general/page-titles.html}"></div>
+
+            <h4 class="card-title">Pipeline Board</h4>
+            <div th:if="${successMessage != null}" class="alert alert-success" role="status" th:text="${successMessage}"></div>
+            <div th:if="${errorMessage != null}" class="alert alert-danger" role="alert" th:text="${errorMessage}"></div>
+
+            <!-- One column per stage; the board scrolls sideways on small screens -->
+            <div class="d-flex m-b-20" style="overflow-x: auto;">
+                <div th:each="column : ${columns}" class="p-2" style="flex: 1 0 200px;" th:id="${'stage-' + column.key}">
+                    <h5><span th:text="${column.key}"></span> <span class="text-muted" th:text="${'(' + column.value.size() + ')'}"></span></h5>
+                    <div th:each="lead : ${column.value}" class="card m-b-10" th:id="${'lead-' + lead.leadId}">
+                        <div class="card-body p-3">
+                            <a th:href="${home + 'employee/lead/show/' + lead.leadId}" class="font-weight-bold" style="word-break: break-word;" th:text="${lead.name}"></a>
+                            <div class="text-muted" th:text="${lead.customer?.name}"></div>
+                            <div th:text="${'Score: ' + lead.leadScore}"></div>
+                            <span th:if="${linkedLeadIds.contains(lead.leadId)}" class="badge badge-info">Contract linked</span>
+                            <form th:unless="${linkedLeadIds.contains(lead.leadId)}" th:action="@{/employee/pipeline/move}" method="post" class="m-t-10">
+                                <input type="hidden" name="leadId" th:value="${lead.leadId}">
+                                <input type="hidden" name="page" th:value="${page}">
+                                <select name="stage" class="form-control form-control-sm" aria-label="New stage" required>
+                                    <option th:unless="${column.key.open}" value="">Choose a stage</option>
+                                    <option th:each="stage : ${openStages}" th:value="${stage}" th:text="${stage}" th:selected="${stage == column.key}"></option>
+                                </select>
+                                <button type="submit" class="btn btn-sm btn-primary m-t-10">Move</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div th:if="${totalPages > 1}" class="m-b-20">
+                <a th:if="${page > 1}" th:href="@{/employee/pipeline(page=${page - 1})}" class="btn btn-secondary">Newer leads</a>
+                <span th:text="${'Page ' + page + ' of ' + totalPages}"></span>
+                <a th:if="${page < totalPages}" th:href="@{/employee/pipeline(page=${page + 1})}" class="btn btn-secondary">Older leads</a>
+            </div>
+
+            <div th:insert="~{/general/right-sidebar.html}"></div>
+        </div>
+    </div>
+    <div th:insert="~{/general/footer.html}"></div>
+</div>
+
+<script th:inline="javascript">
+    var home = /*[[${home}]]*/ null;
+</script>
+<script th:src="@{/js/library/jquery-3.2.1.min.js}" type="text/javascript"></script>
+<script th:src="@{/js/library/popper.min.js}" type="text/javascript"></script>
+<script th:src="@{/js/library/bootstrap.min.js}" type="text/javascript"></script>
+<script th:src="@{/js/library/perfect-scrollbar.jquery.min.js}" type="text/javascript"></script>
+<script th:src="@{/js/library/waves.js}" type="text/javascript"></script>
+<script th:src="@{/js/library/sidebarmenu.js}" type="text/javascript"></script>
+<script th:src="@{/js/library/sticky-kit.min.js}"></script>
+<script th:src="@{/js/library/jquery.sparkline.min.js}" type="text/javascript"></script>
+<script th:src="@{/js/library/custom.min.js}" type="text/javascript"></script>
+</body>
+</html>

@@ -1,7 +1,13 @@
 package site.easy.to.build.crm.repository;
 
+import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import site.easy.to.build.crm.entity.Customer;
 import site.easy.to.build.crm.entity.Lead;
@@ -31,4 +37,15 @@ public interface LeadRepository extends JpaRepository<Lead, Integer> {
     long countByCustomerCustomerId(int customerId);
 
     void deleteAllByCustomer(Customer customer);
+
+    Page<Lead> findPageByEmployeeId(int employeeId, Pageable pageable);
+
+    /** Reads the lead and locks its row until the transaction ends. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select l from Lead l where l.leadId = :leadId")
+    Lead findForUpdate(@Param("leadId") int leadId);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update Lead l set l.customer.customerId = :toCustomerId where l.customer.customerId = :fromCustomerId")
+    int moveToCustomer(@Param("fromCustomerId") int fromCustomerId, @Param("toCustomerId") int toCustomerId);
 }

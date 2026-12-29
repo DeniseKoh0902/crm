@@ -513,6 +513,23 @@ CREATE TABLE IF NOT EXISTS `audit_log` (
   KEY `idx_audit_log_action` (`action`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+--
+-- Table structure for table `ticket_status_history` (Module 3, UC-11.1 Record Status History)
+--
+
+CREATE TABLE IF NOT EXISTS `ticket_status_history` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `ticket_id` int unsigned NOT NULL,
+  `old_status` varchar(50) NOT NULL,
+  `new_status` varchar(50) NOT NULL,
+  `changed_by` varchar(255) NOT NULL,
+  `note` varchar(500) DEFAULT NULL,
+  `created_at` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `fk_status_history_ticket` (`ticket_id`),
+  CONSTRAINT `fk_status_history_ticket` FOREIGN KEY (`ticket_id`) REFERENCES `trigger_ticket` (`ticket_id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;

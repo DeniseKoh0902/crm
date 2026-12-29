@@ -28,7 +28,7 @@ public class Lead {
 
     @Column(name = "status")
     @NotBlank(message = "Status is required")
-    @Pattern(regexp = "^(meeting-to-schedule|scheduled|archived|success|assign-to-sales)$", message = "Invalid status")
+    @Pattern(regexp = "^(meeting-to-schedule|scheduled|Scheduled|archived|success|assign-to-sales)$", message = "Invalid status")
     private String status;
 
     @Column(name = "phone")
@@ -72,10 +72,11 @@ public class Lead {
     @Column(name = "pipeline_stage", nullable = false, length = 32)
     private PipelineStage pipelineStage = PipelineStage.NEW;
 
-    @Column(name = "lead_score", nullable = false)
+    // Only LeadRepository.updateScore writes the two score columns (updatable = false), so saving a lead cannot undo a new score
+    @Column(name = "lead_score", nullable = false, updatable = false)
     private int leadScore;
 
-    @Column(name = "score_updated_at")
+    @Column(name = "score_updated_at", updatable = false)
     private LocalDateTime scoreUpdatedAt;
 
     @Column(name = "lost_reason", length = 200)

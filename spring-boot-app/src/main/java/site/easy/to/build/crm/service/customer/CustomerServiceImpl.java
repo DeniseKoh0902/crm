@@ -3,8 +3,10 @@ package site.easy.to.build.crm.service.customer;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import site.easy.to.build.crm.repository.CustomerRepository;
 import site.easy.to.build.crm.entity.Customer;
+import site.easy.to.build.crm.service.lead.LeadScoringService;
 
 import java.util.List;
 
@@ -12,9 +14,11 @@ import java.util.List;
 public class CustomerServiceImpl implements CustomerService {
 
     private final CustomerRepository customerRepository;
+    private final LeadScoringService leadScoringService;
 
-    public CustomerServiceImpl(CustomerRepository customerRepository) {
+    public CustomerServiceImpl(CustomerRepository customerRepository, LeadScoringService leadScoringService) {
         this.customerRepository = customerRepository;
+        this.leadScoringService = leadScoringService;
     }
 
     @Override
@@ -38,8 +42,15 @@ public class CustomerServiceImpl implements CustomerService {
     }
 
     @Override
+    @Transactional
     public Customer save(Customer customer) {
-        return customerRepository.save(customer);
+        boolean existing = customer.getCustomerId() != null;
+        Customer savedCustomer = customerRepository.save(customer);
+        if (existing) {
+            // The phone or email may have changed, and the lead scores depend on them (UC-7)
+            leadScoringService.recalculateForCustomer(savedCustomer.getCustomerId());
+        }
+        return savedCustomer;
     }
 
     @Override

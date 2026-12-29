@@ -17,6 +17,7 @@ public interface LeadService {
 
     public Lead findByMeetingId(String meetingId);
 
+    /** Saves the lead and recalculates its score (UC-7) in one transaction. */
     public Lead save(Lead lead);
 
     public void delete(Lead lead);
@@ -40,7 +41,8 @@ public interface LeadService {
     Page<Lead> findPipelineLeads(int userId, boolean manager, int page);
 
     /**
-     * Moves a lead to another open stage and records it in the lead history, in one transaction (UC-6, UC-6.1).
+     * Moves a lead to another open stage, records it in the lead history and recalculates its score,
+     * in one transaction (UC-6, UC-6.1, UC-7).
      * @throws java.util.NoSuchElementException if the lead does not exist
      * @throws org.springframework.security.access.AccessDeniedException if the user may not act on the lead
      * @throws IllegalArgumentException with the message to show, if the move is not allowed
@@ -48,7 +50,8 @@ public interface LeadService {
     void moveStage(int leadId, String stage, int userId, boolean manager);
 
     /**
-     * Moves all leads of one customer to another and returns how many were moved. For the customer merge (UC-3).
+     * Moves all leads of one customer to another, recalculates their scores and returns how many were moved.
+     * For the customer merge (UC-3).
      * Joins the caller's transaction and clears the loaded entities, so load both customers again afterwards.
      */
     int moveToCustomer(int fromCustomerId, int toCustomerId);

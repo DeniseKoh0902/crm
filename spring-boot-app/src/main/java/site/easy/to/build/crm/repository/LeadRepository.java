@@ -12,6 +12,7 @@ import org.springframework.stereotype.Repository;
 import site.easy.to.build.crm.entity.Customer;
 import site.easy.to.build.crm.entity.Lead;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Repository
@@ -44,6 +45,16 @@ public interface LeadRepository extends JpaRepository<Lead, Integer> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select l from Lead l where l.leadId = :leadId")
     Lead findForUpdate(@Param("leadId") int leadId);
+
+    /** Reads the next leads in ID order and locks their rows until the transaction ends. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select l from Lead l where l.leadId > :afterLeadId order by l.leadId")
+    List<Lead> findBatchForUpdate(@Param("afterLeadId") int afterLeadId, Pageable pageable);
+
+    /** Changes only the two score columns. Unsaved changes are written first and loaded entities stay loaded. */
+    @Modifying(flushAutomatically = true)
+    @Query("update Lead l set l.leadScore = :score, l.scoreUpdatedAt = :time where l.leadId = :leadId")
+    void updateScore(@Param("leadId") int leadId, @Param("score") int score, @Param("time") LocalDateTime time);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("update Lead l set l.customer.customerId = :toCustomerId where l.customer.customerId = :fromCustomerId")

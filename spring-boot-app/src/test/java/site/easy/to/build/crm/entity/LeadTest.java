@@ -51,6 +51,26 @@ class LeadTest {
                 .containsExactly("Estimated Value can have at most 10 digits before the decimal point and 2 after");
     }
 
+    // The form saves "scheduled" and Google Calendar saves "Scheduled" (UC-7)
+    @ParameterizedTest
+    @ValueSource(strings = {"scheduled", "Scheduled", "meeting-to-schedule", "assign-to-sales", "archived", "success"})
+    void statusAcceptsKnownValues(String status) {
+        assertThat(messagesForStatus(status)).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"SCHEDULED", "unknown"})
+    void statusRejectsOtherValues(String status) {
+        assertThat(messagesForStatus(status)).containsExactly("Invalid status");
+    }
+
+    private List<String> messagesForStatus(String status) {
+        Lead lead = new Lead();
+        lead.setName("Website project");
+        lead.setStatus(status);
+        return validator.validate(lead).stream().map(ConstraintViolation::getMessage).toList();
+    }
+
     private List<String> messagesFor(BigDecimal estimatedValue) {
         Lead lead = new Lead();
         lead.setName("Website project");

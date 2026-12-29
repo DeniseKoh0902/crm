@@ -71,6 +71,8 @@
                 <div class="col-lg-12">
                     <div class="card">
                         <div class="card-body">
+                            <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
+                            <div th:if="${warningMessage}" class="alert alert-warning" th:text="${warningMessage}"></div>
                             <h4 class="card-title">Ticket Details</h4>
                             <div class="row">
                                 <div class="col-md-2 col-xs-6 b-r"> <strong>Customer</strong>
@@ -96,6 +98,40 @@
                             </div>
                             <hr>
                             <p class="m-t-30" th:utext="${ticket.description}"></p>
+                            <a th:href="@{/employee/ticket/change-status/{id}(id=${ticket.ticketId})}" class="btn btn-primary">Change Status</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <!-- Status history (UC-11.1) -->
+            <div class="row">
+                <div class="col-lg-12">
+                    <div class="card">
+                        <div class="card-body">
+                            <h4 class="card-title">Status History</h4>
+                            <p th:if="${#lists.isEmpty(statusHistory)}" class="text-muted">No status changes yet.</p>
+                            <div th:if="${!#lists.isEmpty(statusHistory)}" class="table-responsive">
+                                <table class="table table-bordered table-striped">
+                                    <thead>
+                                    <tr>
+                                        <th>Date and time</th>
+                                        <th>Changed by</th>
+                                        <th>From</th>
+                                        <th>To</th>
+                                        <th>Note</th>
+                                    </tr>
+                                    </thead>
+                                    <tbody>
+                                    <tr th:each="h : ${statusHistory}">
+                                        <td th:text="${#temporals.format(h.createdAt, 'yyyy-MM-dd HH:mm:ss')}"></td>
+                                        <td th:text="${h.changedBy}"></td>
+                                        <td th:text="${h.oldStatus}"></td>
+                                        <td th:text="${h.newStatus}"></td>
+                                        <td th:text="${h.note}"></td>
+                                    </tr>
+                                    </tbody>
+                                </table>
+                            </div>
                         </div>
                     </div>
                 </div>

@@ -11,6 +11,7 @@ import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import site.easy.to.build.crm.entity.*;
 import site.easy.to.build.crm.entity.settings.TicketEmailSettings;
 import site.easy.to.build.crm.google.service.acess.GoogleAccessService;
@@ -18,6 +19,7 @@ import site.easy.to.build.crm.google.service.gmail.GoogleGmailApiService;
 import site.easy.to.build.crm.service.customer.CustomerService;
 import site.easy.to.build.crm.service.settings.TicketEmailSettingsService;
 import site.easy.to.build.crm.service.ticket.TicketService;
+import site.easy.to.build.crm.service.ticket.TicketStatusService;
 import site.easy.to.build.crm.service.user.UserService;
 import site.easy.to.build.crm.util.*;
 
@@ -41,11 +43,13 @@ public class TicketController {
     private final TicketEmailSettingsService ticketEmailSettingsService;
     private final GoogleGmailApiService googleGmailApiService;
     private final EntityManager entityManager;
+    private final TicketStatusService ticketStatusService;
 
 
     @Autowired
     public TicketController(TicketService ticketService, AuthenticationUtils authenticationUtils, UserService userService, CustomerService customerService,
-                            TicketEmailSettingsService ticketEmailSettingsService, GoogleGmailApiService googleGmailApiService, EntityManager entityManager) {
+                            TicketEmailSettingsService ticketEmailSettingsService, GoogleGmailApiService googleGmailApiService, EntityManager entityManager,
+                            TicketStatusService ticketStatusService) {
         this.ticketService = ticketService;
         this.authenticationUtils = authenticationUtils;
         this.userService = userService;
@@ -53,27 +57,68 @@ public class TicketController {
         this.ticketEmailSettingsService = ticketEmailSettingsService;
         this.googleGmailApiService = googleGmailApiService;
         this.entityManager = entityManager;
+        this.ticketStatusService = ticketStatusService;
     }
 
     @GetMapping("/show-ticket/{id}")
     public String showTicketDetails(@PathVariable("id") int id, Model model, Authentication authentication) {
         int userId = authenticationUtils.getLoggedInUserId(authentication);
         User loggedInUser = userService.findById(userId);
-        if(loggedInUser.isInactiveUser()) {
-            return "error/account-inactive";
-        }
-
         Ticket ticket = ticketService.findByTicketId(id);
-        if(ticket == null) {
-            return "error/not-found";
-        }
-        User employee = ticket.getEmployee();
-        if(!AuthorizationUtil.checkIfUserAuthorized(employee,loggedInUser) && !AuthorizationUtil.hasRole(authentication, "ROLE_MANAGER")) {
-            return "error/access-denied";
+        String errorPage = checkTicketAccess(ticket, loggedInUser, authentication);
+        if(errorPage != null) {
+            return errorPage;
         }
 
+        model.addAttribute("statusHistory", ticketStatusService.getHistory(id));
         model.addAttribute("ticket",ticket);
         return "ticket/show-ticket";
+    }
+
+    @GetMapping("/change-status/{id}")
+    public String showChangeStatusForm(@PathVariable("id") int id, Model model, Authentication authentication) {
+        User loggedInUser = userService.findById(authenticationUtils.getLoggedInUserId(authentication));
+        Ticket ticket = ticketService.findByTicketId(id);
+        String errorPage = checkTicketAccess(ticket, loggedInUser, authentication);
+        if(errorPage != null) {
+            return errorPage;
+        }
+
+        model.addAttribute("ticket", ticket);
+        model.addAttribute("allowedStatuses", ticketStatusService.getAllowedNextStatuses(ticket.getStatus()));
+        return "ticket/change-status";
+    }
+
+    @PostMapping("/change-status/{id}")
+    public String changeStatus(@PathVariable("id") int id, @RequestParam(value = "newStatus", required = false) String newStatus,
+                               @RequestParam(value = "note", required = false) String note,
+                               Authentication authentication, RedirectAttributes redirectAttributes) {
+        int userId = authenticationUtils.getLoggedInUserId(authentication);
+        User loggedInUser = userService.findById(userId);
+        Ticket ticket = ticketService.findByTicketId(id);
+        String errorPage = checkTicketAccess(ticket, loggedInUser, authentication);
+        if(errorPage != null) {
+            return errorPage;
+        }
+
+        TicketStatusHistory change;
+        try {
+            change = ticketStatusService.changeStatus(id, newStatus, loggedInUser.getUsername(), note);
+        } catch (IllegalArgumentException e) {
+            return backToChangeStatus(id, e.getMessage(), note, redirectAttributes);
+        } catch (RuntimeException e) {
+            return backToChangeStatus(id, "The status could not be changed. Please try again.", note, redirectAttributes);
+        }
+
+        // The status is already saved here, so an email problem must not undo it
+        try {
+            Map<String, Pair<String, String>> changes = Map.of("status", Pair.of(change.getOldStatus(), change.getNewStatus()));
+            sendChangeEmails(changes, userId, authentication, ticket.getCustomer());
+            redirectAttributes.addFlashAttribute("successMessage", "Status updated");
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("warningMessage", "Status updated, but the email to the customer could not be sent.");
+        }
+        return "redirect:/employee/ticket/show-ticket/" + id;
     }
 
     @GetMapping("/manager/all-tickets")
@@ -222,16 +267,18 @@ public class TicketController {
 
         int userId = authenticationUtils.getLoggedInUserId(authentication);
         User loggedInUser = userService.findById(userId);
-        if(loggedInUser.isInactiveUser()) {
-            return "error/account-inactive";
-        }
 
         Ticket previousTicket = ticketService.findByTicketId(ticket.getTicketId());
-        if(previousTicket == null) {
-            return "error/not-found";
+        String errorPage = checkTicketAccess(previousTicket, loggedInUser, authentication);
+        if(errorPage != null) {
+            return errorPage;
         }
         Ticket originalTicket = new Ticket();
         BeanUtils.copyProperties(previousTicket, originalTicket);
+
+        // Never taken from the form: the status only changes through change-status
+        ticket.setStatus(originalTicket.getStatus());
+        ticket.setCreatedAt(originalTicket.getCreatedAt());
 
         User manager = originalTicket.getManager();
         User employee = userService.findById(employeeId);
@@ -288,14 +335,7 @@ public class TicketController {
 
         List<String> properties = DatabaseUtil.getColumnNames(entityManager, Ticket.class);
         Map<String, Pair<String,String>> changes = LogEntityChanges.trackChanges(originalTicket,currentTicket,properties);
-        boolean isGoogleUser = !(authentication instanceof UsernamePasswordAuthenticationToken);
-
-        if(isGoogleUser && googleGmailApiService != null) {
-            OAuthUser oAuthUser = authenticationUtils.getOAuthUserFromAuthentication(authentication);
-            if(oAuthUser.getGrantedScopes().contains(GoogleAccessService.SCOPE_GMAIL)) {
-                processEmailSettingsChanges(changes, userId, oAuthUser, customer);
-            }
-        }
+        sendChangeEmails(changes, userId, authentication, customer);
 
         return "redirect:/employee/ticket/assigned-tickets";
     }
@@ -317,6 +357,40 @@ public class TicketController {
 
         ticketService.delete(ticket);
         return "redirect:/employee/ticket/assigned-tickets";
+    }
+
+    /** Returns the error page to show, or null if the user may open this ticket. */
+    private String checkTicketAccess(Ticket ticket, User loggedInUser, Authentication authentication) {
+        if(loggedInUser.isInactiveUser()) {
+            return "error/account-inactive";
+        }
+        if(ticket == null) {
+            return "error/not-found";
+        }
+        if(!AuthorizationUtil.checkIfUserAuthorized(ticket.getEmployee(), loggedInUser) && !AuthorizationUtil.hasRole(authentication, "ROLE_MANAGER")) {
+            return "error/access-denied";
+        }
+        return null;
+    }
+
+    // Redirects so that the form shows the status from the database, not the one that was rolled back
+    private String backToChangeStatus(int id, String errorMessage, String note, RedirectAttributes redirectAttributes) {
+        redirectAttributes.addFlashAttribute("errorMessage", errorMessage);
+        redirectAttributes.addFlashAttribute("note", note);
+        return "redirect:/employee/ticket/change-status/" + id;
+    }
+
+    /** Emails can only be sent when the user logged in with Google and allowed Gmail access. */
+    private void sendChangeEmails(Map<String, Pair<String, String>> changes, int userId, Authentication authentication,
+                                  Customer customer) throws NoSuchMethodException, IllegalAccessException, InvocationTargetException {
+        boolean isGoogleUser = !(authentication instanceof UsernamePasswordAuthenticationToken);
+
+        if(isGoogleUser && googleGmailApiService != null) {
+            OAuthUser oAuthUser = authenticationUtils.getOAuthUserFromAuthentication(authentication);
+            if(oAuthUser.getGrantedScopes().contains(GoogleAccessService.SCOPE_GMAIL)) {
+                processEmailSettingsChanges(changes, userId, oAuthUser, customer);
+            }
+        }
     }
 
     private void processEmailSettingsChanges(Map<String, Pair<String, String>> changes, int userId, OAuthUser oAuthUser,

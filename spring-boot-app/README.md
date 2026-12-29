@@ -164,6 +164,31 @@ auditLogService.record(authentication, "CHANGE_LEAD_STAGE", "Lead #" + leadId, "
  
 Logins, failed logins and logouts are recorded automatically by `config/AuditEventListener`. Managers see all entries at Users → Audit log (http://localhost:8080/manager/audit-log).
  
+## Sending emails (all modules)
+
+Any module can send an email by injecting `EmailService`. Save the change first, then send. A failed email must never cancel the saved change, so catch `EmailException` and do not throw it again:
+
+```java
+public TicketController(TicketService ticketService, EmailService emailService) { ... }
+
+ticketService.save(ticket);
+try {
+    emailService.sendText(customer.getEmail(), "Ticket update", "Your ticket was updated.");
+} catch (EmailException e) {
+    log.warn("Ticket saved, but the email failed: {}", e.getMessage());
+}
+```
+
+Use `sendHtml` for an HTML email. `e.getMessage()` is a short reason (at most 255 characters) that can be saved or logged.
+
+To see test emails, start Mailpit and open http://localhost:8025:
+
+```powershell
+docker run -d --name crm-mail -p 1025:1025 -p 8025:8025 axllent/mailpit
+```
+
+The app still starts and works without Mailpit; only the emails fail.
+
 ## Tests
  
 Unit tests use JUnit 5, Mockito and AssertJ (from `spring-boot-starter-test`) and need no database:

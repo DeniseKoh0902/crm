@@ -1,9 +1,14 @@
 package site.easy.to.build.crm.entity;
 
 import jakarta.persistence.*;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
+import org.springframework.format.annotation.DateTimeFormat;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -59,6 +64,29 @@ public class Lead {
 
     @Column(name = "created_at")
     private LocalDateTime createdAt;
+
+    // Module 2 (Sales Pipeline) fields
+    @Enumerated(EnumType.STRING)
+    @Column(name = "pipeline_stage", nullable = false, length = 32)
+    private PipelineStage pipelineStage = PipelineStage.NEW;
+
+    @Column(name = "lead_score", nullable = false)
+    private int leadScore;
+
+    @Column(name = "score_updated_at")
+    private LocalDateTime scoreUpdatedAt;
+
+    @Column(name = "lost_reason", length = 200)
+    private String lostReason;
+
+    @Column(name = "estimated_value", precision = 12, scale = 2)
+    @DecimalMin(value = "0.00", message = "Estimated Value must be 0.00 or more")
+    @Digits(integer = 10, fraction = 2, message = "Estimated Value can have at most 10 digits before the decimal point and 2 after")
+    private BigDecimal estimatedValue;
+
+    @Column(name = "expected_close_date")
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+    private LocalDate expectedCloseDate;
 
     public Lead() {
     }
@@ -216,6 +244,54 @@ public class Lead {
 
     public void setCreatedAt(LocalDateTime createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public PipelineStage getPipelineStage() {
+        return pipelineStage;
+    }
+
+    public void setPipelineStage(PipelineStage pipelineStage) {
+        this.pipelineStage = pipelineStage;
+    }
+
+    public int getLeadScore() {
+        return leadScore;
+    }
+
+    public void setLeadScore(int leadScore) {
+        this.leadScore = leadScore;
+    }
+
+    public LocalDateTime getScoreUpdatedAt() {
+        return scoreUpdatedAt;
+    }
+
+    public void setScoreUpdatedAt(LocalDateTime scoreUpdatedAt) {
+        this.scoreUpdatedAt = scoreUpdatedAt;
+    }
+
+    public String getLostReason() {
+        return lostReason;
+    }
+
+    public void setLostReason(String lostReason) {
+        this.lostReason = lostReason;
+    }
+
+    public BigDecimal getEstimatedValue() {
+        return estimatedValue;
+    }
+
+    public void setEstimatedValue(BigDecimal estimatedValue) {
+        this.estimatedValue = estimatedValue;
+    }
+
+    public LocalDate getExpectedCloseDate() {
+        return expectedCloseDate;
+    }
+
+    public void setExpectedCloseDate(LocalDate expectedCloseDate) {
+        this.expectedCloseDate = expectedCloseDate;
     }
 }
 

@@ -15,6 +15,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.*;
 import site.easy.to.build.crm.entity.*;
 import site.easy.to.build.crm.entity.settings.LeadEmailSettings;
@@ -61,6 +62,10 @@ public class LeadController {
     private final GoogleGmailApiService googleGmailApiService;
     private final EntityManager entityManager;
 
+    // Module 2 fields as named by DatabaseUtil. They have no email settings, so they are not tracked for emails.
+    private static final List<String> PIPELINE_PROPERTIES = List.of("pipeline stage", "lead score", "score updated at",
+            "lost reason", "estimated value", "expected close date");
+
     @Autowired
     public LeadController(LeadService leadService, AuthenticationUtils authenticationUtils, UserService userService, CustomerService customerService,
                           LeadActionService leadActionService, GoogleCalendarApiService googleCalendarApiService, FileService fileService,
@@ -81,6 +86,12 @@ public class LeadController {
         this.entityManager = entityManager;
     }
 
+    // Only the system sets these fields, so values sent by the browser are ignored.
+    @InitBinder("lead")
+    public void ignorePipelineFields(WebDataBinder binder) {
+        binder.setDisallowedFields("pipelineStage", "leadScore", "scoreUpdatedAt", "lostReason");
+    }
+
     @GetMapping("/show/{id}")
     public String showDetails(@PathVariable("id") int id, Model model, Authentication authentication) {
         int userId = authenticationUtils.getLoggedInUserId(authentication);
@@ -94,8 +105,7 @@ public class LeadController {
         if(lead == null) {
             return  "error/not-found";
         }
-        User employee = lead.getEmployee();
-        if(!AuthorizationUtil.hasRole(authentication, "ROLE_MANAGER") && !AuthorizationUtil.checkIfUserAuthorized(employee,loggedInUser)) {
+        if(!AuthorizationUtil.hasRole(authentication, "ROLE_MANAGER") && !isAssignedTo(lead, loggedInUser)) {
             return "error/access-denied";
         }
 
@@ -240,7 +250,7 @@ public class LeadController {
         }
 
         User employee = lead.getEmployee();
-        if(!AuthorizationUtil.checkIfUserAuthorized(employee,loggedInUser) && !AuthorizationUtil.hasRole(authentication,"ROLE_MANAGER")) {
+        if(!isAssignedTo(lead, loggedInUser) && !AuthorizationUtil.hasRole(authentication,"ROLE_MANAGER")) {
             return "error/access-denied";
         }
 
@@ -314,6 +324,9 @@ public class LeadController {
         if(currLead == null) {
             return "error/500";
         }
+        if(!AuthorizationUtil.hasRole(authentication, "ROLE_MANAGER") && !isAssignedTo(currLead, loggedInUser)) {
+            return "error/access-denied";
+        }
 
         User manager = currLead.getManager();
         User employee = userService.findById(employeeId);
@@ -349,8 +362,8 @@ public class LeadController {
                 employees.add(loggedInUser);
                 //In case Employee's manager assign lead for the employee with a customer that's not created by this employee
                 //As a result of that the employee mustn't change the customer
-                if(!Objects.equals(employee.getId(), lead.getManager().getId())) {
-                    customers.add(lead.getCustomer());
+                if(!Objects.equals(employee.getId(), manager.getId())) {
+                    customers.add(currLead.getCustomer());
                 } else {
                     customers = customerService.findByUserId(loggedInUser.getId());
                 }
@@ -414,6 +427,12 @@ public class LeadController {
         lead.setManager(manager);
         lead.setGoogleDriveFolderId(folderId);
         lead.setCreatedAt(originalLead.getCreatedAt());
+        // These fields are not on the form, so keep the stored values
+        lead.setPipelineStage(originalLead.getPipelineStage());
+        lead.setLeadScore(originalLead.getLeadScore());
+        lead.setScoreUpdatedAt(originalLead.getScoreUpdatedAt());
+        lead.setLostReason(originalLead.getLostReason());
+        lead.setMeetingId(originalLead.getMeetingId());
         fileUtil.deleteOldFiles(oldFiles, lead);
         if (!(authentication instanceof UsernamePasswordAuthenticationToken) && googleDriveFileService != null) {
             fileUtil.deleteGoogleDriveFiles(oldGoogleDriveFiles, authentication);
@@ -431,8 +450,12 @@ public class LeadController {
             fileUtil.saveGoogleDriveFiles(authentication,allFiles,folderId,lead);
         }
         Lead CurrentLead = leadService.save(lead);
-        saveLeadActions(lead, prevLead);
+        saveLeadActions(lead, originalLead);
         List<String> properties = DatabaseUtil.getColumnNames(entityManager, Lead.class);
+        properties.removeAll(PIPELINE_PROPERTIES);
+        if(originalLead.getPhone() == null || CurrentLead.getPhone() == null) {
+            properties.remove("phone"); // trackChanges does not accept empty (null) values
+        }
         Map<String, Pair<String ,String>> changes = LogEntityChanges.trackChanges(originalLead,CurrentLead, properties);
 
         boolean isGoogleUser = !(authentication instanceof UsernamePasswordAuthenticationToken);
@@ -454,13 +477,12 @@ public class LeadController {
     public String deleteLead(@PathVariable("id") int id, Authentication authentication) {
         Lead lead = leadService.findByLeadId(id);
 
-        User employee = lead.getEmployee();
         int userId = authenticationUtils.getLoggedInUserId(authentication);
         User loggedInUser = userService.findById(userId);
         if(loggedInUser.isInactiveUser()) {
             return "error/account-inactive";
         }
-        if(!AuthorizationUtil.checkIfUserAuthorized(employee,loggedInUser)) {
+        if(!isAssignedTo(lead, loggedInUser)) {
             return "error/access-denied";
         }
 
@@ -492,16 +514,24 @@ public class LeadController {
         return ResponseEntity.ok(response);
     }
 
+    // An unassigned lead belongs to nobody, so employees are denied
+    private boolean isAssignedTo(Lead lead, User user) {
+        return lead.getEmployee() != null && AuthorizationUtil.checkIfUserAuthorized(lead.getEmployee(), user);
+    }
+
     private StringBuilder getChanges(Lead prevLead, Lead lead) {
         StringBuilder changes = new StringBuilder();
         if (!prevLead.getName().equals(lead.getName())) {
             changes.append("The lead's name changes from ").append(prevLead.getName()).append(" To ").append(lead.getName()).append('.');
         }
-        if (!prevLead.getPhone().equals(lead.getPhone())) {
-            changes.append("The lead's phone changes from ").append(prevLead.getPhone()).append(" To ").append(lead.getPhone()).append('.');
+        String prevPhone = StringUtils.isEmpty(prevLead.getPhone()) ? "(none)" : prevLead.getPhone();
+        String phone = StringUtils.isEmpty(lead.getPhone()) ? "(none)" : lead.getPhone();
+        if (!prevPhone.equals(phone)) {
+            changes.append("The lead's phone changes from ").append(prevPhone).append(" To ").append(phone).append('.');
         }
-        if (!prevLead.getEmployee().equals(lead.getEmployee())) {
-            changes.append("The lead's employee changes from ").append(prevLead.getEmployee().getUsername()).append(" To ").append(lead.getEmployee().getUsername()).append('.');
+        if (!Objects.equals(prevLead.getEmployee(), lead.getEmployee())) {
+            String prevEmployee = prevLead.getEmployee() == null ? "(none)" : prevLead.getEmployee().getUsername();
+            changes.append("The lead's employee changes from ").append(prevEmployee).append(" To ").append(lead.getEmployee().getUsername()).append('.');
         }
         if (!prevLead.getCustomer().equals(lead.getCustomer())) {
             changes.append("The lead's customer changes from ").append(prevLead.getCustomer().getName()).append(" To ").append(lead.getCustomer().getName()).append('.');
@@ -516,7 +546,8 @@ public class LeadController {
             LeadAction leadAction = new LeadAction();
             leadAction.setLead(lead);
             leadAction.setTimestamp(LocalDateTime.now());
-            leadAction.setAction(changes.toString());
+            // The action column holds at most 255 characters
+            leadAction.setAction(changes.substring(0, Math.min(changes.length(), 255)));
             leadActions.add(leadAction);
             leadActionService.save(leadAction);
         }

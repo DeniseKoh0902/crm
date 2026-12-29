@@ -103,6 +103,22 @@
                                 </div>
 
 
+                                <label class="m-t-20" for="estimatedValue">Estimated Value (RM):</label>
+                                <div class="input-group">
+                                    <input type="number" id="estimatedValue" th:field="*{estimatedValue}" min="0" max="9999999999.99" step="0.01" class="form-control">
+                                </div>
+                                <div class="input-group">
+                                    <span class="text-danger font-weight-bold" th:if="${#fields.hasErrors('estimatedValue')}" th:errors="*{estimatedValue}"></span>
+                                </div>
+
+                                <label class="m-t-20" for="expectedCloseDate">Expected Close Date:</label>
+                                <div class="input-group">
+                                    <input type="date" id="expectedCloseDate" th:field="*{expectedCloseDate}" class="form-control">
+                                </div>
+                                <div class="input-group">
+                                    <span class="text-danger font-weight-bold" th:if="${#fields.hasErrors('expectedCloseDate')}" th:errors="*{expectedCloseDate}"></span>
+                                </div>
+
                                 <label class="m-t-20" for="employeeId">Assign Employee:</label>
                                 <div class="input-group">
                                     <select name="employeeId" id="employeeId" class="form-control">

@@ -113,6 +113,7 @@
                         <li><a th:href="${home + 'employee/ticket/assigned-tickets'}">Assigned tickets</a></li>
                         <li><a th:if="${#authorization.expression('hasRole(''ROLE_MANAGER'')')}" th:href="${home + 'employee/ticket/created-tickets'}">Created tickets</a></li>
                         <li><a th:href="${home + 'employee/ticket/create-ticket'}">Create ticket</a></li>
+                        <li><a th:if="${#authorization.expression('hasRole(''ROLE_MANAGER'')')}" th:href="${home + 'employee/ticket/manager/sla-settings'}">SLA settings</a></li>
                     </ul>
                 </li>
                 <li class="nav-small-cap">--- Leads</li>

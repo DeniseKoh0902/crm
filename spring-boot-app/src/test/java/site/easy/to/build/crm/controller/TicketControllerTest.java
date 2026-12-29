@@ -20,17 +20,20 @@ import site.easy.to.build.crm.entity.User;
 import site.easy.to.build.crm.google.service.gmail.GoogleGmailApiService;
 import site.easy.to.build.crm.service.customer.CustomerService;
 import site.easy.to.build.crm.service.settings.TicketEmailSettingsService;
+import site.easy.to.build.crm.service.ticket.SlaService;
 import site.easy.to.build.crm.service.ticket.TicketService;
 import site.easy.to.build.crm.service.ticket.TicketStatusService;
 import site.easy.to.build.crm.service.user.UserService;
 import site.easy.to.build.crm.util.AuthenticationUtils;
 
 import java.time.LocalDateTime;
+import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 /** Unit tests for the ticket status parts of TicketController (no database needed). */
@@ -43,6 +46,7 @@ class TicketControllerTest {
 
     private TicketService ticketService;
     private TicketStatusService ticketStatusService;
+    private SlaService slaService;
     private AuthenticationUtils authenticationUtils;
     private UserService userService;
     private TicketController controller;
@@ -52,6 +56,7 @@ class TicketControllerTest {
     void setUp() {
         ticketService = mock(TicketService.class);
         ticketStatusService = mock(TicketStatusService.class);
+        slaService = mock(SlaService.class);
         authenticationUtils = mock(AuthenticationUtils.class);
         userService = mock(UserService.class);
         CustomerService customerService = mock(CustomerService.class);
@@ -73,7 +78,7 @@ class TicketControllerTest {
         when(ticketService.save(any())).thenAnswer(call -> call.getArgument(0));
 
         controller = new TicketController(ticketService, authenticationUtils, userService, customerService,
-                mock(TicketEmailSettingsService.class), mock(GoogleGmailApiService.class), emptyEntityManager(), ticketStatusService);
+                mock(TicketEmailSettingsService.class), mock(GoogleGmailApiService.class), emptyEntityManager(), ticketStatusService, slaService);
     }
 
     @Test
@@ -165,6 +170,59 @@ class TicketControllerTest {
 
         assertThat(view).isEqualTo("redirect:/employee/ticket/show-ticket/5");
         assertThat(flash("warningMessage")).isEqualTo("Status updated, but the email to the customer could not be sent.");
+    }
+
+    // UC-12 SLA deadline
+
+    @Test
+    void statusChangeIsPassedToTheSlaService() {
+        when(ticketStatusService.changeStatus(5, "reopened", "manager", null)).thenReturn(change());
+
+        controller.changeStatus(5, "reopened", null, login(MANAGER, "ROLE_MANAGER"), redirect);
+
+        verify(slaService).updateDeadlineAfterStatusChange(ticketService.findByTicketId(5), "reopened");
+    }
+
+    @Test
+    void rejectedStatusChangeDoesNotTouchTheDeadline() {
+        when(ticketStatusService.changeStatus(anyInt(), any(), any(), any())).thenThrow(new IllegalArgumentException("Not allowed"));
+
+        controller.changeStatus(5, "in-progress", null, login(MANAGER, "ROLE_MANAGER"), redirect);
+
+        verifyNoInteractions(slaService);
+    }
+
+    @Test
+    void deadlineFailureKeepsTheStatusAndWarns() {
+        when(ticketStatusService.changeStatus(5, "reopened", "manager", null)).thenReturn(change());
+        doThrow(new IllegalStateException("database error")).when(slaService).updateDeadlineAfterStatusChange(any(), any());
+
+        String view = controller.changeStatus(5, "reopened", null, login(MANAGER, "ROLE_MANAGER"), redirect);
+
+        assertThat(view).isEqualTo("redirect:/employee/ticket/show-ticket/5");
+        assertThat(flash("warningMessage")).isEqualTo("Status updated, but the SLA deadline could not be set.");
+        assertThat(flash("successMessage")).isNull();
+        verify(ticketStatusService, times(1)).changeStatus(anyInt(), any(), any(), any());
+    }
+
+    @Test
+    void updatePassesTheOldPriorityToTheSlaService() throws Exception {
+        update(OWNER, login(OWNER, "ROLE_EMPLOYEE"));
+
+        ArgumentCaptor<Ticket> saved = ArgumentCaptor.forClass(Ticket.class);
+        verify(slaService).updateDeadlineAfterPriorityChange(saved.capture(), eq("low"));
+        assertThat(saved.getValue().getPriority()).isEqualTo("high");
+    }
+
+    @Test
+    void createSetsTheDeadline() {
+        Ticket form = new Ticket("New", "Broken", "open", "high", null, null, null, null);
+
+        controller.createTicket(form, new BeanPropertyBindingResult(form, "ticket"), 7, Map.of(), new ExtendedModelMap(),
+                OWNER, login(OWNER, "ROLE_EMPLOYEE"));
+
+        verify(slaService).setDeadlineForNewTicket(form);
+        assertThat(form.getCreatedAt()).isNotNull();
     }
 
     /** Submits an edited form: status "open" and no createdAt. */

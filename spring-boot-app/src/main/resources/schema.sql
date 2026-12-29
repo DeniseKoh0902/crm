@@ -537,6 +537,32 @@ CREATE TABLE IF NOT EXISTS `ticket_status_history` (
   CONSTRAINT `fk_status_history_ticket` FOREIGN KEY (`ticket_id`) REFERENCES `trigger_ticket` (`ticket_id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+--
+-- Table structure for table `ticket_sla` (Module 3, UC-12 Set SLA Deadline)
+--
+
+CREATE TABLE IF NOT EXISTS `ticket_sla` (
+  `ticket_id` int unsigned NOT NULL,
+  `deadline` datetime NOT NULL,
+  PRIMARY KEY (`ticket_id`),
+  KEY `idx_ticket_sla_deadline` (`deadline`),
+  CONSTRAINT `fk_ticket_sla_ticket` FOREIGN KEY (`ticket_id`) REFERENCES `trigger_ticket` (`ticket_id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+--
+-- Table structure for table `sla_setting` (Module 3, UC-12 Set SLA Deadline)
+--
+
+CREATE TABLE IF NOT EXISTS `sla_setting` (
+  `priority` varchar(50) NOT NULL,
+  `hours` int NOT NULL,
+  PRIMARY KEY (`priority`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Default hours. IGNORE skips rows that already exist, so a restart keeps the manager's changes.
+INSERT IGNORE INTO `sla_setting` (`priority`, `hours`)
+VALUES ('critical', 4), ('urgent', 8), ('high', 24), ('medium', 48), ('low', 72);
+
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;

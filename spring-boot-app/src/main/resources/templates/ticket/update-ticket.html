@@ -70,7 +70,7 @@
                 <div class="col-lg-12">
                     <div class="card">
                         <div class="card-body">
-                            <h4 class="card-title">Create New Ticket</h4>
+                            <h4 class="card-title">Update Ticket</h4>
                             <form th:object="${ticket}" th:action="@{/employee/ticket/update-ticket}" method="post">
                                 <input type="hidden" name="ticketId" id="ticketId" th:field="*{ticketId}">
                                 <label class="m-t-20" for="subject">Subject:</label>

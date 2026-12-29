@@ -3,12 +3,14 @@ package site.easy.to.build.crm.entity;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.mapping.ToOne;
 
 import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "trigger_ticket")
+@DynamicUpdate // saves only changed columns, so editing a ticket cannot undo an escalation
 public class Ticket {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

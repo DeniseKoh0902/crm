@@ -1,5 +1,7 @@
 package site.easy.to.build.crm.repository;
 
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -14,6 +16,11 @@ import java.util.List;
 @Repository
 public interface TicketRepository extends JpaRepository<Ticket, Integer> {
     public Ticket findByTicketId(int ticketId);
+
+    /** Locks the ticket row until the transaction ends, so two status changes cannot overwrite each other. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select t from Ticket t where t.ticketId = :id")
+    Ticket findAndLockByTicketId(@Param("id") int id);
 
     public List<Ticket> findByManagerId(int id);
 

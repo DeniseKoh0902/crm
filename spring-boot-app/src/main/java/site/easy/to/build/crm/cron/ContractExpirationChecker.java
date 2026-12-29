@@ -1,6 +1,5 @@
 package site.easy.to.build.crm.cron;
 
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import site.easy.to.build.crm.entity.Contract;
 
@@ -14,7 +13,7 @@ public class ContractExpirationChecker {
 
     private final ScheduledExecutorService executorService = Executors.newSingleThreadScheduledExecutor();
 
-    @Scheduled(cron = "0 0 0 * * *")
+    // Not @Scheduled: Spring cannot call a scheduled method that has a parameter, so the app would not start
     public void scheduleContractExpirationCheck(Contract contract) {
         Runnable checkExpirationTask = () -> {
             LocalDate currentDate = LocalDate.now();

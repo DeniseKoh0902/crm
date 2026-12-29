@@ -18,6 +18,7 @@ import site.easy.to.build.crm.google.service.acess.GoogleAccessService;
 import site.easy.to.build.crm.google.service.gmail.GoogleGmailApiService;
 import site.easy.to.build.crm.service.customer.CustomerService;
 import site.easy.to.build.crm.service.settings.TicketEmailSettingsService;
+import site.easy.to.build.crm.service.ticket.SlaService;
 import site.easy.to.build.crm.service.ticket.TicketService;
 import site.easy.to.build.crm.service.ticket.TicketStatusService;
 import site.easy.to.build.crm.service.user.UserService;
@@ -44,12 +45,13 @@ public class TicketController {
     private final GoogleGmailApiService googleGmailApiService;
     private final EntityManager entityManager;
     private final TicketStatusService ticketStatusService;
+    private final SlaService slaService;
 
 
     @Autowired
     public TicketController(TicketService ticketService, AuthenticationUtils authenticationUtils, UserService userService, CustomerService customerService,
                             TicketEmailSettingsService ticketEmailSettingsService, GoogleGmailApiService googleGmailApiService, EntityManager entityManager,
-                            TicketStatusService ticketStatusService) {
+                            TicketStatusService ticketStatusService, SlaService slaService) {
         this.ticketService = ticketService;
         this.authenticationUtils = authenticationUtils;
         this.userService = userService;
@@ -58,6 +60,7 @@ public class TicketController {
         this.googleGmailApiService = googleGmailApiService;
         this.entityManager = entityManager;
         this.ticketStatusService = ticketStatusService;
+        this.slaService = slaService;
     }
 
     @GetMapping("/show-ticket/{id}")
@@ -71,6 +74,8 @@ public class TicketController {
         }
 
         model.addAttribute("statusHistory", ticketStatusService.getHistory(id));
+        model.addAttribute("deadlineText", slaService.getDeadlineText(ticket));
+        model.addAttribute("finished", slaService.isFinished(ticket));
         model.addAttribute("ticket",ticket);
         return "ticket/show-ticket";
     }
@@ -110,13 +115,23 @@ public class TicketController {
             return backToChangeStatus(id, "The status could not be changed. Please try again.", note, redirectAttributes);
         }
 
-        // The status is already saved here, so an email problem must not undo it
+        // The status is already saved here, so a deadline or email problem must not undo it
+        List<String> warnings = new ArrayList<>();
+        try {
+            slaService.updateDeadlineAfterStatusChange(ticket, change.getNewStatus());
+        } catch (RuntimeException e) {
+            warnings.add("Status updated, but the SLA deadline could not be set.");
+        }
         try {
             Map<String, Pair<String, String>> changes = Map.of("status", Pair.of(change.getOldStatus(), change.getNewStatus()));
             sendChangeEmails(changes, userId, authentication, ticket.getCustomer());
-            redirectAttributes.addFlashAttribute("successMessage", "Status updated");
         } catch (Exception e) {
-            redirectAttributes.addFlashAttribute("warningMessage", "Status updated, but the email to the customer could not be sent.");
+            warnings.add("Status updated, but the email to the customer could not be sent.");
+        }
+        if(warnings.isEmpty()) {
+            redirectAttributes.addFlashAttribute("successMessage", "Status updated");
+        } else {
+            redirectAttributes.addFlashAttribute("warningMessage", String.join(" ", warnings));
         }
         return "redirect:/employee/ticket/show-ticket/" + id;
     }
@@ -125,6 +140,7 @@ public class TicketController {
     public String showAllTickets(Model model) {
         List<Ticket> tickets = ticketService.findAll();
         model.addAttribute("tickets",tickets);
+        model.addAttribute("deadlineTexts", slaService.getDeadlineTexts(tickets));
         return "ticket/my-tickets";
     }
 
@@ -133,6 +149,7 @@ public class TicketController {
         int userId = authenticationUtils.getLoggedInUserId(authentication);
         List<Ticket> tickets = ticketService.findManagerTickets(userId);
         model.addAttribute("tickets",tickets);
+        model.addAttribute("deadlineTexts", slaService.getDeadlineTexts(tickets));
         return "ticket/my-tickets";
     }
 
@@ -141,6 +158,7 @@ public class TicketController {
         int userId = authenticationUtils.getLoggedInUserId(authentication);
         List<Ticket> tickets = ticketService.findEmployeeTickets(userId);
         model.addAttribute("tickets",tickets);
+        model.addAttribute("deadlineTexts", slaService.getDeadlineTexts(tickets));
         return "ticket/my-tickets";
     }
     @GetMapping("/create-ticket")
@@ -214,7 +232,8 @@ public class TicketController {
         ticket.setEmployee(employee);
         ticket.setCreatedAt(LocalDateTime.now());
 
-        ticketService.save(ticket);
+        Ticket createdTicket = ticketService.save(ticket);
+        slaService.setDeadlineForNewTicket(createdTicket);
 
         return "redirect:/employee/ticket/assigned-tickets";
     }
@@ -332,6 +351,7 @@ public class TicketController {
         ticket.setManager(manager);
         ticket.setEmployee(employee);
         Ticket currentTicket = ticketService.save(ticket);
+        slaService.updateDeadlineAfterPriorityChange(currentTicket, originalTicket.getPriority());
 
         List<String> properties = DatabaseUtil.getColumnNames(entityManager, Ticket.class);
         Map<String, Pair<String,String>> changes = LogEntityChanges.trackChanges(originalTicket,currentTicket,properties);

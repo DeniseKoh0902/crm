@@ -31,4 +31,7 @@ public interface LeadService {
     List<Lead> getRecentLeadsByEmployee(int employeeId, int limit);
     List<Lead> getRecentCustomerLeads(int customerId, int limit);
     public void deleteAllByCustomer(Customer customer);
+
+    /** Gives every lead of one customer to another customer and returns how many were moved (UC-3 merge). */
+    int moveToCustomer(Customer from, Customer to);
 }

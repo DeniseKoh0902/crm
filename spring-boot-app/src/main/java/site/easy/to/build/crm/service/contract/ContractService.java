@@ -27,4 +27,7 @@ public interface ContractService {
     public long countByUserId(int userId);
 
     public void deleteAllByCustomer(Customer customer);
+
+    /** Gives every contract of one customer to another customer and returns how many were moved (UC-3 merge). */
+    int moveToCustomer(Customer from, Customer to);
 }

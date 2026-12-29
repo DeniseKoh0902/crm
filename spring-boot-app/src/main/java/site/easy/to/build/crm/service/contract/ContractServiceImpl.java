@@ -1,5 +1,6 @@
 package site.easy.to.build.crm.service.contract;
 
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -74,5 +75,11 @@ public class ContractServiceImpl implements ContractService {
     @Override
     public void deleteAllByCustomer(Customer customer) {
         contractRepository.deleteAllByCustomer(customer);
+    }
+
+    @Override
+    @Transactional
+    public int moveToCustomer(Customer from, Customer to) {
+        return contractRepository.moveToCustomer(from, to);
     }
 }

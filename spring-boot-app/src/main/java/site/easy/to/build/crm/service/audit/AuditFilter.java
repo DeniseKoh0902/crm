@@ -13,6 +13,7 @@ public class AuditFilter {
     private LocalDate from;
     private LocalDate to;
     private String keyword;
+    private int page;
 
     public AuditFilter() {
     }
@@ -35,4 +36,8 @@ public class AuditFilter {
     public void setTo(LocalDate to) { this.to = to; }
     public String getKeyword() { return keyword; }
     public void setKeyword(String keyword) { this.keyword = keyword; }
+
+    /** Page of results to show; the first page is 0. */
+    public int getPage() { return page; }
+    public void setPage(int page) { this.page = Math.max(page, 0); }
 }

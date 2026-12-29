@@ -1,5 +1,6 @@
 package site.easy.to.build.crm.service.lead;
 
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -93,5 +94,11 @@ public class LeadServiceImpl implements LeadService {
     @Override
     public long countByCustomerId(int customerId) {
         return leadRepository.countByCustomerCustomerId(customerId);
+    }
+
+    @Override
+    @Transactional
+    public int moveToCustomer(Customer from, Customer to) {
+        return leadRepository.moveToCustomer(from, to);
     }
 }

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+
+<div th:insert="~{/general/head.html}"></div>
+
+<!-- Editable CSS -->
+<link rel="stylesheet" type="text/css" th:href="@{/css/dataTables.bootstrap4.css}">
+<link rel="stylesheet" type="text/css" th:href="@{/css/responsive.dataTables.min.css}">
+<!-- Custom CSS -->
+<link th:href="@{/css/style.min.css}" rel="stylesheet">
+</head>
+
+<body class="skin-blue fixed-layout">
+<div class="preloader">
+    <div class="loader">
+        <div class="loader__figure"></div>
+        <p class="loader__label">CRM</p>
+    </div>
+</div>
+<div id="main-wrapper">
+    <div th:insert="~{/general/header.html}"></div>
+    <div th:insert="~{/general/left-sidebar.html}"></div>
+
+    <div class="page-wrapper">
+        <div class="container-fluid">
+            <div th:insert="~{/general/page-titles.html}"></div>
+
+            <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
+            <div th:if="${errorMessage}" class="alert alert-danger" th:text="${errorMessage}"></div>
+
+            <!-- UC-4 steps 2-3 -->
+            <div class="card">
+                <div class="card-body">
+                    <h4 class="card-title">Import Customers from CSV</h4>
+                    <p>The file must be a .csv file in UTF-8, at most 2 MB, with this header row:</p>
+                    <p><code>name, email, phone, address, city, state, country, position</code></p>
+                    <p>Name, email and country are required. <a th:href="${home + 'employee/customer/manager/import/sample'}">Download sample file</a></p>
+                    <form th:action="${home + 'employee/customer/manager/import'}" method="post" enctype="multipart/form-data">
+                        <div class="form-group">
+                            <label for="file">CSV file</label>
+                            <input type="file" id="file" name="file" accept=".csv" class="form-control" required>
+                        </div>
+                        <button type="submit" class="btn btn-info">Upload</button>
+                        <a th:href="${home + 'employee/customer/manager/all-customers'}" class="btn btn-secondary">Back to All Customers</a>
+                    </form>
+                </div>
+            </div>
+
+            <!-- UC-4 step 8 -->
+            <div class="card" th:if="${result != null}">
+                <div class="card-body">
+                    <h4 class="card-title">Import Summary</h4>
+                    <div th:if="${result.importedRows() == 0}" class="alert alert-warning">No customers were imported</div>
+                    <p th:text="${'Total rows: ' + result.totalRows()}"></p>
+                    <p th:text="${'Imported: ' + result.importedRows()}"></p>
+                    <p th:text="${'Rejected: ' + #lists.size(result.rejectedRows())}"></p>
+                    <div th:unless="${#lists.isEmpty(result.rejectedRows())}" class="table-responsive">
+                        <table class="table table-bordered table-striped">
+                            <thead><tr><th>Row</th><th>Email</th><th>Reason</th></tr></thead>
+                            <tbody>
+                            <tr th:each="r : ${result.rejectedRows()}">
+                                <td th:text="${r.rowNumber()}"></td>
+                                <td th:text="${r.email()}"></td>
+                                <td th:text="${'Row ' + r.rowNumber() + ': ' + r.reason()}"></td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div th:insert="~{/general/right-sidebar.html}"></div>
+        </div>
+    </div>
+    <div th:insert="~{/general/footer.html}"></div>
+</div>
+
+<script th:inline="javascript">
+    var home = /*[[${home}]]*/ null;
+</script>
+<script th:src="@{/js/library/jquery-3.2.1.min.js}" type="text/javascript"></script>
+<script th:src="@{/js/library/popper.min.js}" type="text/javascript"></script>
+<script th:src="@{/js/library/bootstrap.min.js}" type="text/javascript"></script>
+<script th:src="@{/js/library/perfect-scrollbar.jquery.min.js}" type="text/javascript"></script>
+<script th:src="@{/js/library/waves.js}" type="text/javascript"></script>
+<script th:src="@{/js/library/sidebarmenu.js}" type="text/javascript"></script>
+<script th:src="@{/js/library/sticky-kit.min.js}"></script>
+<script th:src="@{/js/library/jquery.sparkline.min.js}" type="text/javascript"></script>
+<script th:src="@{/js/library/custom.min.js}" type="text/javascript"></script>
+</body>
+</html>

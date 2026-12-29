@@ -31,15 +31,21 @@ public class AuditLogController {
                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                                @RequestParam(required = false) String keyword,
+                               @RequestParam(defaultValue = "0") int page,
                                Model model) {
         AuditFilter filter = new AuditFilter(username, action, from, to, keyword);
+        filter.setPage(page);
+        long total = 0;
         try {
             List<AuditLog> entries = auditLogService.search(filter);
             model.addAttribute("entries", entries);
+            total = auditLogService.count(filter);
         } catch (IllegalArgumentException e) {
             model.addAttribute("entries", List.of());
             model.addAttribute("errorMessage", e.getMessage());
         }
+        model.addAttribute("total", total);
+        model.addAttribute("pages", (total + AuditLogService.PAGE_SIZE - 1) / AuditLogService.PAGE_SIZE);
         model.addAttribute("filter", filter);
         model.addAttribute("actions", AuditLogService.ACTIONS);
         return "audit/audit-log";

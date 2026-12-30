@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+
+<div th:insert="~{/general/head.html}"></div>
+
+<!-- Editable CSS -->
+<link rel="stylesheet" type="text/css" th:href="@{/css/dataTables.bootstrap4.css}">
+<link rel="stylesheet" type="text/css" th:href="@{/css/responsive.dataTables.min.css}">
+<!-- Custom CSS -->
+<link th:href="@{/css/style.min.css}" rel="stylesheet">
+</head>
+
+<body class="skin-blue fixed-layout">
+<div class="preloader">
+    <div class="loader">
+        <div class="loader__figure"></div>
+        <p class="loader__label">CRM</p>
+    </div>
+</div>
+<div id="main-wrapper">
+    <div th:insert="~{/general/header.html}"></div>
+    <div th:insert="~{/general/left-sidebar.html}"></div>
+
+    <div class="page-wrapper">
+        <div class="container-fluid">
+            <div th:insert="~{/general/page-titles.html}"></div>
+
+            <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
+            <div th:if="${errorMessage}" class="alert alert-danger" th:text="${errorMessage}"></div>
+
+            <div th:if="${#lists.isEmpty(templates)}" class="alert alert-warning">
+                Please create an email template first.
+                <a th:href="${home + 'employee/email-template/create'}">Create a template</a>
+            </div>
+            <div th:if="${segmentsUnavailable}" class="alert alert-danger" th:text="${segmentsUnavailable}"></div>
+            <div th:if="${segmentsUnavailable == null and #lists.isEmpty(segments)}" class="alert alert-warning">
+                There are no customer segments yet. Please ask a manager to create one first.
+            </div>
+
+            <!-- UC-21 steps 2-9 -->
+            <div class="card">
+                <div class="card-body">
+                    <h4 class="card-title" th:text="${form.id == null ? 'Create Campaign' : 'Edit Campaign'}"></h4>
+                    <h6 class="card-subtitle">The template can use [[|{{name}}, {{email}}, {{city}} and {{country}}|]]. Each customer sees their own details.</h6>
+                    <form th:action="${home + 'employee/campaigns/save'}" method="post" id="campaignForm" class="m-t-20">
+                        <input type="hidden" name="id" th:if="${form.id != null}" th:value="${form.id}">
+                        <div class="form-group">
+                            <label for="name">Campaign Name</label>
+                            <input type="text" id="name" name="name" class="form-control" maxlength="100" th:value="${form.name}">
+                            <small class="text-danger" th:text="${errors.get('name')}"></small>
+                        </div>
+                        <div class="form-group">
+                            <label for="subject">Email Subject</label>
+                            <input type="text" id="subject" name="subject" class="form-control" maxlength="150" th:value="${form.subject}">
+                            <small class="text-danger" th:text="${errors.get('subject')}"></small>
+                        </div>
+                        <div class="form-group">
+                            <label for="templateId">Email Template</label>
+                            <select id="templateId" name="templateId" class="form-control">
+                                <option value="">Select a template</option>
+                                <option th:each="t : ${templates}" th:value="${t.templateId}" th:text="${t.name}"
+                                        th:selected="${t.templateId == form.templateId}"></option>
+                            </select>
+                            <small class="text-danger" th:text="${errors.get('template')}"></small>
+                        </div>
+                        <!-- UC-22 -->
+                        <div class="form-group">
+                            <label for="segmentId">Target Segment</label>
+                            <select id="segmentId" name="segmentId" class="form-control">
+                                <option value="">Select a segment</option>
+                                <option th:each="s : ${segments}" th:value="${s.id}"
+                                        th:text="${s.name + ' (' + counts.get(s.id) + (counts.get(s.id) == 1 ? ' customer)' : ' customers)')}"
+                                        th:selected="${s.id == form.segmentId}"></option>
+                            </select>
+                            <small class="text-danger" th:text="${errors.get('segment')}"></small>
+                        </div>
+                        <div id="recipients"><div th:replace="~{campaign/recipients :: list}"></div></div>
+
+                        <button type="submit" class="btn btn-secondary" th:formaction="${home + 'employee/campaigns/preview'}">Preview</button>
+                        <button type="submit" class="btn btn-info">Save as Draft</button>
+                        <a th:href="${home + 'employee/campaigns'}" class="btn btn-link">Cancel</a>
+                    </form>
+                </div>
+            </div>
+
+            <div class="card" id="preview" th:if="${preview != null}">
+                <div class="card-body">
+                    <h4 class="card-title">Preview</h4>
+                    <p><b>To:</b> <span th:text="${preview.recipient.name + ' <' + preview.recipient.email + '>'}"></span><br>
+                       <b>Subject:</b> <span th:text="${form.subject}"></span></p>
+                    <!-- sandbox: scripts in a template cannot run in the CRM -->
+                    <iframe sandbox="" title="Email preview" th:attr="srcdoc=${preview.html}"
+                            style="width: 100%; height: 500px; border: 1px solid #ddd"></iframe>
+                </div>
+            </div>
+
+            <div th:insert="~{/general/right-sidebar.html}"></div>
+        </div>
+    </div>
+    <div th:insert="~{/general/footer.html}"></div>
+</div>
+
+<script th:inline="javascript">
+    var home = /*[[${home}]]*/ null;
+</script>
+<script th:src="@{/js/library/jquery-3.2.1.min.js}" type="text/javascript"></script>
+<script th:src="@{/js/library/popper.min.js}" type="text/javascript"></script>
+<script th:src="@{/js/library/bootstrap.min.js}" type="text/javascript"></script>
+<script th:src="@{/js/library/perfect-scrollbar.jquery.min.js}" type="text/javascript"></script>
+<script th:src="@{/js/library/waves.js}" type="text/javascript"></script>
+<script th:src="@{/js/library/sidebarmenu.js}" type="text/javascript"></script>
+<script th:src="@{/js/library/sticky-kit.min.js}"></script>
+<script th:src="@{/js/library/jquery.sparkline.min.js}" type="text/javascript"></script>
+<script th:src="@{/js/library/custom.min.js}" type="text/javascript"></script>
+<script>
+    // UC-22: show the recipients when the employee chooses a segment
+    var request = null;
+    $('#segmentId').on('change', function () {
+        var box = $('#recipients').empty();
+        if (request) {
+            request.abort(); // a slow answer for the previous segment must not replace this one
+        }
+        request = null;
+        if (this.value) {
+            request = $.get(home + 'employee/campaigns/recipients', {segmentId: this.value})
+                .done(function (html) { box.html(html); })
+                .fail(function (xhr, status) {
+                    if (status !== 'abort') {
+                        box.text('Customer segments are not available right now. Please try again later.');
+                    }
+                });
+        }
+    });
+    // The preview no longer matches the form once a field changes
+    $('#campaignForm').on('input change', function () {
+        $('#preview').remove();
+    });
+    $('#recipients').on('click', '#viewAll', function () {
+        $('#recipients tr').removeAttr('hidden');
+        $(this).remove();
+    });
+</script>
+</body>
+</html>

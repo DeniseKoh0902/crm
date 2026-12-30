@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- UC-22 steps 4-5: the number of recipients and the first 10 -->
+<div th:fragment="list">
+    <div th:if="${recipients != null}">
+        <p th:if="${#lists.isEmpty(recipients)}" class="alert alert-warning">This segment has no customers with an email address.</p>
+        <div th:unless="${#lists.isEmpty(recipients)}">
+            <p class="text-muted" th:text="${#lists.size(recipients) + (#lists.size(recipients) == 1 ? ' recipient' : ' recipients')}"></p>
+            <table class="table table-bordered table-sm">
+                <thead><tr><th>Name</th><th>Email</th></tr></thead>
+                <tbody>
+                <tr th:each="r, i : ${recipients}" th:attr="hidden=${i.index >= 10 ? 'hidden' : null}">
+                    <td th:text="${r.name}"></td>
+                    <td th:text="${r.email}"></td>
+                </tr>
+                </tbody>
+            </table>
+            <button type="button" id="viewAll" class="btn btn-link" th:if="${#lists.size(recipients) > 10}">View all</button>
+        </div>
+    </div>
+</div>
+</body>
+</html>

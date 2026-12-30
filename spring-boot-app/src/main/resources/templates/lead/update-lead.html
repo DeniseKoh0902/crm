@@ -93,10 +93,12 @@
                                 <label class="m-t-20" for="status">status:</label>
                                 <div class="input-group">
                                     <select id="status" th:field="*{status}" class="form-control">
-                                        <option th:selected="${lead.status == 'meeting-to-schedule' ? 'selected' : ''}" value="meeting-to-schedule">Meeting to be scheduled</option>
-                                        <option th:selected="${lead.status == 'assign-to-sales' ? 'selected' : ''}" value="assign-to-sales">Assign to sales representative</option>
-                                        <option th:selected="${lead.status == 'archived' ? 'selected' : ''}" value="archived">Archived</option>
-                                        <option th:selected="${lead.status == 'success' ? 'selected' : ''}" value="success">success</option>
+                                        <option th:selected="${lead.status == 'meeting-to-schedule'}" value="meeting-to-schedule">Meeting to be scheduled</option>
+                                        <!-- Google Calendar saves "Scheduled", so keep the spelling that is stored -->
+                                        <option th:with="scheduled=${#strings.equalsIgnoreCase(lead.status, 'scheduled')}" th:selected="${scheduled}" th:value="${scheduled ? lead.status : 'scheduled'}">Scheduled</option>
+                                        <option th:selected="${lead.status == 'assign-to-sales'}" value="assign-to-sales">Assign to sales representative</option>
+                                        <option th:selected="${lead.status == 'archived'}" value="archived">Archived</option>
+                                        <option th:selected="${lead.status == 'success'}" value="success">success</option>
                                     </select>
                                 </div>
                                 <div class="input-group">

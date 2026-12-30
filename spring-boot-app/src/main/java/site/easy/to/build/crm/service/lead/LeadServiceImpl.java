@@ -27,11 +27,14 @@ public class LeadServiceImpl implements LeadService {
     private final LeadRepository leadRepository;
     private final LeadActionService leadActionService;
     private final ContractService contractService;
+    private final LeadScoringService leadScoringService;
 
-    public LeadServiceImpl(LeadRepository leadRepository, LeadActionService leadActionService, ContractService contractService) {
+    public LeadServiceImpl(LeadRepository leadRepository, LeadActionService leadActionService, ContractService contractService,
+                           LeadScoringService leadScoringService) {
         this.leadRepository = leadRepository;
         this.leadActionService = leadActionService;
         this.contractService = contractService;
+        this.leadScoringService = leadScoringService;
     }
 
     @Override
@@ -59,8 +62,11 @@ public class LeadServiceImpl implements LeadService {
         return leadRepository.findByMeetingId(meetingId);
     }
     @Override
+    @Transactional
     public Lead save(Lead lead) {
-        return leadRepository.save(lead);
+        Lead savedLead = leadRepository.save(lead);
+        leadScoringService.calculateScore(savedLead.getLeadId());
+        return savedLead;
     }
 
     @Override
@@ -157,7 +163,9 @@ public class LeadServiceImpl implements LeadService {
         if (fromCustomerId == toCustomerId) {
             return 0;
         }
-        return leadRepository.moveToCustomer(fromCustomerId, toCustomerId);
+        int moved = leadRepository.moveToCustomer(fromCustomerId, toCustomerId);
+        leadScoringService.recalculateForCustomer(toCustomerId); // the moved leads now use this customer's phone and email
+        return moved;
     }
 
     private PipelineStage parseStage(String stage) {
@@ -169,6 +177,7 @@ public class LeadServiceImpl implements LeadService {
         throw new IllegalArgumentException("Invalid pipeline stage.");
     }
 
+    // Saving the action also recalculates the lead score (UC-7).
     // Runs in the caller's transaction, so if this fails the change to the lead is rolled back too
     private void recordHistory(Lead lead, String text) {
         String action = text.substring(0, Math.min(text.length(), MAX_HISTORY_LENGTH));

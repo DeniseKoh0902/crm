@@ -93,9 +93,17 @@
                                     <br>
                                     <p class="text-muted" th:text="${lead.estimatedValue != null ? #numbers.formatDecimal(lead.estimatedValue, 1, 'COMMA', 2, 'POINT') : 'Not set'}"></p>
                                 </div>
-                                <div class="col-md-2 col-xs-6"> <strong>Expected Close Date</strong>
+                                <div class="col-md-2 col-xs-6 b-r"> <strong>Expected Close Date</strong>
                                     <br>
                                     <p class="text-muted" th:text="${lead.expectedCloseDate ?: 'Not set'}"></p>
+                                </div>
+                                <div class="col-md-2 col-xs-6 b-r"> <strong>Lead Score</strong>
+                                    <br>
+                                    <p class="text-muted" th:text="${lead.leadScore + ' / 100'}"></p>
+                                </div>
+                                <div class="col-md-4 col-xs-6"> <strong>Score Updated</strong>
+                                    <br>
+                                    <p class="text-muted" th:text="${lead.scoreUpdatedAt != null ? #temporals.format(lead.scoreUpdatedAt, 'yyyy-MM-dd HH:mm') : 'Not calculated yet'}"></p>
                                 </div>
                                 <div class="col-md-12">
                                     <h4>

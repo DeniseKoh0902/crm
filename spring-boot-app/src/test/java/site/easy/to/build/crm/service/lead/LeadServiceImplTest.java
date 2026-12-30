@@ -7,11 +7,13 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
 import site.easy.to.build.crm.entity.*;
+import site.easy.to.build.crm.repository.LeadActionRepository;
 import site.easy.to.build.crm.repository.LeadRepository;
 import site.easy.to.build.crm.service.contract.ContractService;
 
@@ -23,7 +25,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.*;
 
-/** Unit tests for Module 2, UC-6 Move Lead Through Stages and UC-6.1 Record Stage History (no database needed). */
+/** Unit tests for Module 2, UC-6 Move Lead Through Stages, UC-6.1 Record Stage History and UC-7 Score Leads (no database needed). */
 class LeadServiceImplTest {
 
     private static final int EMPLOYEE_ID = 2;
@@ -31,6 +33,7 @@ class LeadServiceImplTest {
     private LeadRepository leadRepository;
     private LeadActionService leadActionService;
     private ContractService contractService;
+    private LeadScoringService leadScoringService;
     private LeadServiceImpl service;
     private Lead lead;
 
@@ -39,7 +42,8 @@ class LeadServiceImplTest {
         leadRepository = mock(LeadRepository.class);
         leadActionService = mock(LeadActionService.class);
         contractService = mock(ContractService.class);
-        service = new LeadServiceImpl(leadRepository, leadActionService, contractService);
+        leadScoringService = mock(LeadScoringService.class);
+        service = new LeadServiceImpl(leadRepository, leadActionService, contractService, leadScoringService);
 
         User employee = new User();
         employee.setId(EMPLOYEE_ID);
@@ -181,6 +185,30 @@ class LeadServiceImplTest {
         verify(leadRepository, never()).findAll(any(Pageable.class));
     }
 
+    // ---- UC-7: when the score is recalculated ----
+
+    @Test
+    void savingALeadRecalculatesTheScore() {
+        when(leadRepository.save(lead)).thenReturn(lead);
+
+        assertThat(service.save(lead)).isSameAs(lead);
+
+        InOrder order = inOrder(leadRepository, leadScoringService);
+        order.verify(leadRepository).save(lead);
+        order.verify(leadScoringService).calculateScore(10);
+    }
+
+    // Uses the real LeadActionServiceImpl, because saving the history entry is what recalculates the score
+    @Test
+    void moveRecalculatesTheScoreOnce() {
+        LeadActionService realActionService = new LeadActionServiceImpl(mock(LeadActionRepository.class), leadScoringService);
+        service = new LeadServiceImpl(leadRepository, realActionService, contractService, leadScoringService);
+
+        service.moveStage(10, "PROPOSAL", EMPLOYEE_ID, false);
+
+        verify(leadScoringService, times(1)).calculateScore(10);
+    }
+
     // ---- moving leads to another customer (used by UC-3) ----
 
     @Test
@@ -188,12 +216,16 @@ class LeadServiceImplTest {
         when(leadRepository.moveToCustomer(5, 6)).thenReturn(3);
 
         assertThat(service.moveToCustomer(5, 6)).isEqualTo(3);
+        InOrder order = inOrder(leadRepository, leadScoringService);
+        order.verify(leadRepository).moveToCustomer(5, 6);
+        order.verify(leadScoringService).recalculateForCustomer(6);
     }
 
     @Test
     void moveToSameCustomerDoesNothing() {
         assertThat(service.moveToCustomer(5, 5)).isZero();
         verify(leadRepository, never()).moveToCustomer(anyInt(), anyInt());
+        verifyNoInteractions(leadScoringService);
     }
 
     // ---- helpers ----

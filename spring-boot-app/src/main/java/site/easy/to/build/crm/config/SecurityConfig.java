@@ -7,18 +7,26 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.core.env.Environment;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.authentication.DelegatingAuthenticationEntryPoint;
+import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
+import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
+import org.springframework.security.web.savedrequest.RequestCache;
 import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import site.easy.to.build.crm.config.oauth2.CustomOAuth2UserService;
 import site.easy.to.build.crm.config.oauth2.OAuthLoginSuccessHandler;
 import site.easy.to.build.crm.service.user.OAuthUserService;
 import site.easy.to.build.crm.util.StringUtils;
 
+import java.util.LinkedHashMap;
 import java.util.Optional;
 
 
@@ -93,10 +101,28 @@ public class SecurityConfig {
                         .permitAll())
                 .exceptionHandling(exception -> {
                     exception.accessDeniedHandler(accessDeniedHandler());
-                });
+                    exception.authenticationEntryPoint(loginPages());
+                })
+                // Only customer pages are remembered for after the login
+                .requestCache(cache -> cache.requestCache(customerPagesCache()));
 
 
         return http.build();
+    }
+
+    /** Logged-out visitors of /customer/** go to the customer login, everyone else to /login. */
+    private AuthenticationEntryPoint loginPages() {
+        LinkedHashMap<RequestMatcher, AuthenticationEntryPoint> pages = new LinkedHashMap<>();
+        pages.put(AntPathRequestMatcher.antMatcher("/customer/**"), new LoginUrlAuthenticationEntryPoint("/customer-login"));
+        DelegatingAuthenticationEntryPoint entryPoint = new DelegatingAuthenticationEntryPoint(pages);
+        entryPoint.setDefaultEntryPoint(new LoginUrlAuthenticationEntryPoint("/login"));
+        return entryPoint;
+    }
+
+    private RequestCache customerPagesCache() {
+        HttpSessionRequestCache cache = new HttpSessionRequestCache();
+        cache.setRequestMatcher(AntPathRequestMatcher.antMatcher(HttpMethod.GET, "/customer/**"));
+        return cache;
     }
 
     @Bean
@@ -132,7 +158,7 @@ public class SecurityConfig {
                         .loginPage("/customer-login")
                         .loginProcessingUrl("/customer-login")
                         .failureUrl("/customer-login")
-                        .defaultSuccessUrl("/", true)
+                        .defaultSuccessUrl("/")
                         .permitAll()).userDetailsService(customerUserDetails)
                 .logout((logout) -> logout
                         .logoutUrl("/logout")

@@ -1,5 +1,6 @@
 package site.easy.to.build.crm.controller;
 
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.transaction.annotation.Transactional;
@@ -7,6 +8,7 @@ import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import site.easy.to.build.crm.entity.*;
 import site.easy.to.build.crm.google.model.gmail.Attachment;
 import site.easy.to.build.crm.service.audit.AuditLogService;
@@ -15,6 +17,7 @@ import site.easy.to.build.crm.service.customer.CustomerLoginInfoService;
 import site.easy.to.build.crm.service.customer.CustomerService;
 import site.easy.to.build.crm.service.file.FileService;
 import site.easy.to.build.crm.service.lead.LeadService;
+import site.easy.to.build.crm.service.ticket.SurveyService;
 import site.easy.to.build.crm.service.ticket.TicketService;
 import site.easy.to.build.crm.service.user.UserService;
 import site.easy.to.build.crm.util.AuthenticationUtils;
@@ -36,7 +39,8 @@ public class CustomerProfileController {
     private final LeadService leadService;
     private final FileService fileService;
     private final AuditLogService auditLogService;
-    public CustomerProfileController(CustomerService customerService, AuthenticationUtils authenticationUtils, CustomerLoginInfoService customerLoginInfoService, UserService userService, TicketService ticketService, ContractService contractService, LeadService leadService, FileService fileService, AuditLogService auditLogService) {
+    private final SurveyService surveyService;
+    public CustomerProfileController(CustomerService customerService, AuthenticationUtils authenticationUtils, CustomerLoginInfoService customerLoginInfoService, UserService userService, TicketService ticketService, ContractService contractService, LeadService leadService, FileService fileService, AuditLogService auditLogService, SurveyService surveyService) {
         this.customerService = customerService;
         this.authenticationUtils = authenticationUtils;
         this.customerLoginInfoService = customerLoginInfoService;
@@ -46,6 +50,7 @@ public class CustomerProfileController {
         this.leadService = leadService;
         this.fileService = fileService;
         this.auditLogService = auditLogService;
+        this.surveyService = surveyService;
     }
 
     @GetMapping("/profile")
@@ -131,21 +136,66 @@ public class CustomerProfileController {
     }
 
     @GetMapping("/ticket/{id}")
-    public String showTicketDetails(@PathVariable("id") int id, Model model) {
+    public String showTicketDetails(@PathVariable("id") int id, Model model, Authentication authentication) {
         Ticket ticket = ticketService.findByTicketId(id);
-        if (ticket == null) {
-            return "error/not-found";
+        if (ticket == null || !isLoggedInCustomer(ticket.getCustomer(), authentication)) {
+            return "error/access-denied";
         }
         model.addAttribute("ticket",ticket);
+        model.addAttribute("survey", surveyService.getSurvey(id));
+        model.addAttribute("readyToRate", surveyService.isReadyToRate(ticket));
+        model.addAttribute("notResolvedMessage", SurveyService.NOT_RESOLVED_MESSAGE);
         return "customer-info/ticket-detail";
     }
 
+    /** Module 3, UC-14 Submit Satisfaction Survey. */
+    @PostMapping("/ticket/{id}/rate")
+    public String rateTicket(@PathVariable("id") int id, @RequestParam(value = "rating", required = false) String rating,
+                             @RequestParam(value = "comment", required = false) String comment,
+                             Authentication authentication, RedirectAttributes redirectAttributes) {
+        Customer customer = loggedInCustomer(authentication);
+        if (customer == null) {
+            return "error/access-denied";
+        }
+        try {
+            surveyService.submit(id, customer.getCustomerId(), rating, comment);
+            redirectAttributes.addFlashAttribute("successMessage", "Thank you for your feedback!");
+        } catch (AccessDeniedException e) {
+            return "error/access-denied";
+        } catch (IllegalArgumentException e) {
+            keepInput(e.getMessage(), rating, comment, redirectAttributes);
+        } catch (RuntimeException e) {
+            keepInput("Your rating could not be saved. Please try again.", rating, comment, redirectAttributes);
+        }
+        return "redirect:/customer/ticket/" + id;
+    }
+
+    private void keepInput(String errorMessage, String rating, String comment, RedirectAttributes redirectAttributes) {
+        redirectAttributes.addFlashAttribute("errorMessage", errorMessage);
+        redirectAttributes.addFlashAttribute("rating", rating);
+        redirectAttributes.addFlashAttribute("comment", comment);
+    }
+
+    /** Customers log in with their email address. */
+    private Customer loggedInCustomer(Authentication authentication) {
+        return customerService.findByEmail(authentication.getName());
+    }
+
+    /** Checks that a ticket, lead or contract of this owner may be shown to the logged-in customer. */
+    private boolean isLoggedInCustomer(Customer owner, Authentication authentication) {
+        Customer customer = loggedInCustomer(authentication);
+        return owner != null && customer != null && Objects.equals(owner.getCustomerId(), customer.getCustomerId());
+    }
+
     @GetMapping("/lead/{id}")
-    public String showLeadDetails(@PathVariable("id") int id, Model model) {
+    public String showLeadDetails(@PathVariable("id") int id, Model model, Authentication authentication) {
         Lead lead = leadService.findByLeadId(id);
 
         if (lead == null) {
             return "error/not-found";
+        }
+        if (!isLoggedInCustomer(lead.getCustomer(), authentication)) {
+            return "error/access-denied";
         }
 
         List<File> files = lead.getFiles();
@@ -160,11 +210,14 @@ public class CustomerProfileController {
         return "customer-info/lead-detail";
     }
     @GetMapping("/contract/{id}")
-    public String showContractDetails(@PathVariable("id") int id, Model model) {
+    public String showContractDetails(@PathVariable("id") int id, Model model, Authentication authentication) {
         Contract contract = contractService.findByContractId(id);
 
         if (contract == null) {
             return "error/not-found";
+        }
+        if (!isLoggedInCustomer(contract.getCustomer(), authentication)) {
+            return "error/access-denied";
         }
 
         List<File> files = contract.getFiles();

@@ -149,6 +149,7 @@
                     <ul class="collapse">
                         <!--                        <li><a href="/all-customers">All customers</a></li>-->
                         <li><a th:if="${#authorization.expression('hasRole(''ROLE_MANAGER'')')}" th:href="${home + 'employee/contract/manager/show-all'}">All contracts</a></li>
+                        <li><a th:if="${#authorization.expression('hasRole(''ROLE_MANAGER'')')}" th:href="${home + 'employee/contract/manager/pending-approval'}">Waiting for approval</a></li>
                         <li><a th:href="${home + 'employee/contract/my-contracts'}">My contracts</a></li>
                         <li><a th:href="${home + 'employee/contract/create'}">Create new contract</a></li>
                     </ul>

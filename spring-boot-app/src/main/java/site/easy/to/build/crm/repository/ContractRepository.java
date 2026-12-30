@@ -34,6 +34,16 @@ public interface ContractRepository extends JpaRepository<Contract, Integer> {
     @Query("update Contract r set r.customer = :to where r.customer = :from")
     int moveToCustomer(@Param("from") Customer from, @Param("to") Customer to);
 
+    List<Contract> findByStatusOrderByContractIdAsc(String status);
+
+    /**
+     * Changes only the status, and only if nobody changed it in the meantime. Returns 0 if somebody did.
+     * An update query, because saving the whole contract fails its validation once the start date has passed.
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("update Contract c set c.status = :to where c.contractId = :id and c.status = :from")
+    int changeStatus(@Param("id") int contractId, @Param("from") String from, @Param("to") String to);
+
     @Query("select c from Contract c where c.lead.leadId = :leadId")
     Contract findByLeadId(@Param("leadId") int leadId);
 }

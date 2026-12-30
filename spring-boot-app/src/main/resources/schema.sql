@@ -521,6 +521,23 @@ CREATE TABLE IF NOT EXISTS `audit_log` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 --
+-- Table structure for table `contract_approval` (Module 4, contract approval history)
+--
+
+CREATE TABLE IF NOT EXISTS `contract_approval` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `contract_id` int unsigned NOT NULL,
+  `old_status` varchar(50) NOT NULL,
+  `new_status` varchar(50) NOT NULL,
+  `changed_by` varchar(255) NOT NULL,
+  `reason` varchar(500) DEFAULT NULL,
+  `created_at` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `fk_contract_approval_contract` (`contract_id`),
+  CONSTRAINT `fk_contract_approval_contract` FOREIGN KEY (`contract_id`) REFERENCES `trigger_contract` (`contract_id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+--
 -- Table structure for table `ticket_status_history` (Module 3, UC-11.1 Record Status History)
 --
 

@@ -24,8 +24,8 @@ public class Contract {
 
     @Column(name = "status")
     @NotBlank(message = "Status is required")
-    @Pattern(regexp = "^(expired|canceled|archived|active)$", message = "Invalid status")
-    private String status;
+    @Pattern(regexp = "^(draft|pending-approval|rejected|active|expired|canceled|archived)$", message = "Invalid status")
+    private String status = "draft";     // every contract starts as a draft and needs a manager's approval
 
     @Column(name = "description", columnDefinition = "TEXT")
     private String description;

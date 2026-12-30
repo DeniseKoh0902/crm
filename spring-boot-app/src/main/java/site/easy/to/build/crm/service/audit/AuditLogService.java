@@ -14,7 +14,8 @@ public interface AuditLogService {
             "CREATE_CUSTOMER", "UPDATE_CUSTOMER", "DELETE_CUSTOMER", "MERGE_CUSTOMERS",
             "IMPORT_CSV", "EXPORT_CSV",
             "CREATE_SEGMENT", "UPDATE_SEGMENT", "DELETE_SEGMENT",
-            "CREATE_USER", "CHANGE_USER_ROLE", "CHANGE_USER_STATUS");
+            "CREATE_USER", "CHANGE_USER_ROLE", "CHANGE_USER_STATUS",
+            "SUBMIT_CONTRACT", "APPROVE_CONTRACT", "REJECT_CONTRACT", "CLOSE_CONTRACT");
 
     void record(String username, String action, String target, String details);
 

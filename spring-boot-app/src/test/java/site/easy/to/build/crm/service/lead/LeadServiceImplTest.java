@@ -25,7 +25,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.*;
 
-/** Unit tests for Module 2, UC-6 Move Lead Through Stages, UC-6.1 Record Stage History and UC-7 Score Leads (no database needed). */
+/** Unit tests for Module 2, UC-6, UC-6.1, UC-7 (when the score is recalculated) and UC-9 Track Wins and Losses (no database needed). */
 class LeadServiceImplTest {
 
     private static final int EMPLOYEE_ID = 2;
@@ -150,6 +150,155 @@ class LeadServiceImplTest {
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
+    // ---- UC-9: won and lost ----
+
+    @Test
+    void markLostSavesTrimmedReasonAndOneHistoryEntry() {
+        lead.setPipelineStage(PipelineStage.NEGOTIATION);
+
+        service.markOutcome(10, "LOST", "  Price too high ", EMPLOYEE_ID, false);
+
+        assertThat(lead.getPipelineStage()).isEqualTo(PipelineStage.LOST);
+        assertThat(lead.getLostReason()).isEqualTo("Price too high");
+        verify(leadRepository).save(lead);
+        LeadAction entry = savedEntry();
+        assertThat(entry.getAction()).isEqualTo("Outcome changed NEGOTIATION -> LOST; reason: Price too high");
+        assertThat(entry.getLead()).isSameAs(lead);
+        assertThat(entry.getTimestamp()).isNotNull();
+    }
+
+    @Test
+    void markWonIgnoresTheReason() {
+        service.markOutcome(10, "WON", "sent by mistake", 1, true);
+
+        assertThat(lead.getPipelineStage()).isEqualTo(PipelineStage.WON);
+        assertThat(lead.getLostReason()).isNull();
+        verify(leadRepository).save(lead);
+        assertThat(savedEntry().getAction()).isEqualTo("Outcome changed QUALIFIED -> WON");
+    }
+
+    @Test
+    void lostLeadCanBecomeWonAndLosesItsReason() {
+        lostBecause("Price too high");
+
+        service.markOutcome(10, "WON", null, EMPLOYEE_ID, false);
+
+        assertThat(lead.getPipelineStage()).isEqualTo(PipelineStage.WON);
+        assertThat(lead.getLostReason()).isNull();
+        assertThat(savedEntry().getAction()).isEqualTo("Outcome changed LOST -> WON");
+    }
+
+    @Test
+    void wonLeadCanBecomeLost() {
+        lead.setPipelineStage(PipelineStage.WON);
+
+        service.markOutcome(10, "LOST", "Customer cancelled", EMPLOYEE_ID, false);
+
+        assertThat(lead.getLostReason()).isEqualTo("Customer cancelled");
+        assertThat(savedEntry().getAction()).isEqualTo("Outcome changed WON -> LOST; reason: Customer cancelled");
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", " ", "won", "lost", "NEW", "CLOSED"})
+    void outcomeMustBeWonOrLost(String outcome) {
+        assertOutcomeRefused(outcome, "a reason", "Invalid lead outcome.");
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", "   ", "\t\n"})
+    void lostNeedsAReason(String reason) {
+        assertOutcomeRefused("LOST", reason, "Please give a reason why the lead was lost.");
+    }
+
+    @Test
+    void reasonOf201CharactersIsRefused() {
+        assertOutcomeRefused("LOST", "x".repeat(201), "The lost reason cannot be longer than 200 characters.");
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, 200})
+    void reasonOf1To200CharactersIsKeptInFullInTheHistory(int length) {
+        lead.setPipelineStage(PipelineStage.NEGOTIATION); // the longest stage name
+        String reason = "x".repeat(length);
+
+        service.markOutcome(10, "LOST", " " + reason + " ", EMPLOYEE_ID, false);
+
+        assertThat(lead.getLostReason()).isEqualTo(reason);
+        assertThat(savedEntry().getAction()).isEqualTo("Outcome changed NEGOTIATION -> LOST; reason: " + reason);
+    }
+
+    @Test
+    void newReasonOf200CharactersIsKeptInFullInTheHistory() {
+        lostBecause("Price too high");
+        String reason = "x".repeat(200);
+
+        service.markOutcome(10, "LOST", reason, EMPLOYEE_ID, false);
+
+        assertThat(lead.getLostReason()).isEqualTo(reason);
+        verify(leadRepository).save(lead);
+        assertThat(savedEntry().getAction()).isEqualTo("Lost reason updated: " + reason);
+    }
+
+    @Test
+    void sameOutcomeAndReasonDoesNothing() {
+        lostBecause("Price too high");
+        service.markOutcome(10, "LOST", " Price too high ", EMPLOYEE_ID, false);
+        assertNothingSaved(PipelineStage.LOST);
+
+        lead.setPipelineStage(PipelineStage.WON);
+        service.markOutcome(10, "WON", null, EMPLOYEE_ID, false);
+        assertNothingSaved(PipelineStage.WON);
+    }
+
+    @Test
+    void leadWithContractCannotBeLostButCanBeWon() {
+        when(contractService.findByLeadId(10)).thenReturn(new Contract());
+        assertOutcomeRefused("LOST", "Price too high", "A lead linked to a contract cannot be marked LOST.");
+
+        service.markOutcome(10, "WON", null, EMPLOYEE_ID, false);
+        assertThat(lead.getPipelineStage()).isEqualTo(PipelineStage.WON);
+    }
+
+    @Test
+    void outcomeNeedsAnAssignedEmployeeOrAManager() {
+        assertThatThrownBy(() -> service.markOutcome(10, "WON", null, 3, false)).isInstanceOf(AccessDeniedException.class);
+        lead.setEmployee(null);
+        assertThatThrownBy(() -> service.markOutcome(10, "WON", null, EMPLOYEE_ID, false)).isInstanceOf(AccessDeniedException.class);
+        assertNothingSaved(PipelineStage.QUALIFIED);
+
+        service.markOutcome(10, "WON", null, 1, true);
+        assertThat(lead.getPipelineStage()).isEqualTo(PipelineStage.WON);
+    }
+
+    @Test
+    void outcomeOfUnknownLeadIsRefused() {
+        assertThatThrownBy(() -> service.markOutcome(99, "WON", null, 1, true)).isInstanceOf(NoSuchElementException.class);
+    }
+
+    @Test
+    void outcomeHistoryFailureIsNotHidden() {
+        doThrow(new DataIntegrityViolationException("no history")).when(leadActionService).save(any());
+
+        assertThatThrownBy(() -> service.markOutcome(10, "WON", null, EMPLOYEE_ID, false))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"2,1,66.7", "1,0,100.0", "0,1,0.0", "1,1,50.0", "1,15,6.3"})
+    void winRateIsWonDividedByAllClosedLeads(long won, long lost, String rate) {
+        when(leadRepository.countByPipelineStage(PipelineStage.WON)).thenReturn(won);
+        when(leadRepository.countByPipelineStage(PipelineStage.LOST)).thenReturn(lost);
+
+        assertThat(service.winRate()).hasToString(rate);
+    }
+
+    @Test
+    void winRateWithoutClosedLeadsIsNull() {
+        assertThat(service.winRate()).isNull();
+    }
+
     // ---- board pages ----
 
     @ParameterizedTest
@@ -209,6 +358,16 @@ class LeadServiceImplTest {
         verify(leadScoringService, times(1)).calculateScore(10);
     }
 
+    @Test
+    void outcomeRecalculatesTheScoreOnce() {
+        LeadActionService realActionService = new LeadActionServiceImpl(mock(LeadActionRepository.class), leadScoringService);
+        service = new LeadServiceImpl(leadRepository, realActionService, contractService, leadScoringService);
+
+        service.markOutcome(10, "LOST", "Price too high", EMPLOYEE_ID, false);
+
+        verify(leadScoringService, times(1)).calculateScore(10);
+    }
+
     // ---- moving leads to another customer (used by UC-3) ----
 
     @Test
@@ -229,6 +388,19 @@ class LeadServiceImplTest {
     }
 
     // ---- helpers ----
+
+    private void lostBecause(String reason) {
+        lead.setPipelineStage(PipelineStage.LOST);
+        lead.setLostReason(reason);
+    }
+
+    private void assertOutcomeRefused(String outcome, String reason, String message) {
+        assertThatThrownBy(() -> service.markOutcome(10, outcome, reason, EMPLOYEE_ID, false))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage(message);
+        assertNothingSaved(PipelineStage.QUALIFIED);
+        assertThat(lead.getLostReason()).isNull();
+    }
 
     private Pageable managerPage() {
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);

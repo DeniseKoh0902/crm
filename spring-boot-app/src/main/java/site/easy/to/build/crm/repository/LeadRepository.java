@@ -3,6 +3,7 @@ package site.easy.to.build.crm.repository;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
@@ -11,8 +12,11 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import site.easy.to.build.crm.entity.Customer;
 import site.easy.to.build.crm.entity.Lead;
+import site.easy.to.build.crm.entity.PipelineStage;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 
 @Repository
@@ -40,6 +44,13 @@ public interface LeadRepository extends JpaRepository<Lead, Integer> {
     void deleteAllByCustomer(Customer customer);
 
     Page<Lead> findPageByEmployeeId(int employeeId, Pageable pageable);
+
+    long countByPipelineStage(PipelineStage stage);
+
+    /** Leads in these stages that should close in the period, including both dates. Loads the customers in the same query. */
+    @EntityGraph(attributePaths = "customer")
+    List<Lead> findByPipelineStageInAndExpectedCloseDateBetweenOrderByExpectedCloseDateAscLeadIdAsc(
+            Collection<PipelineStage> stages, LocalDate from, LocalDate to);
 
     /** Reads the lead and locks its row until the transaction ends. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

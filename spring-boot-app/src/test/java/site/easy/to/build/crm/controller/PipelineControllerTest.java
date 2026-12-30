@@ -4,6 +4,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -13,12 +14,19 @@ import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.thymeleaf.context.Context;
+import org.thymeleaf.spring6.SpringTemplateEngine;
+import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 import site.easy.to.build.crm.entity.*;
 import site.easy.to.build.crm.service.contract.ContractService;
 import site.easy.to.build.crm.service.lead.LeadService;
+import site.easy.to.build.crm.service.lead.SalesForecast;
+import site.easy.to.build.crm.service.lead.SalesForecastService;
 import site.easy.to.build.crm.service.user.UserService;
 import site.easy.to.build.crm.util.AuthenticationUtils;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -30,10 +38,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-/** Unit tests for the pipeline board page, UC-6 (no database needed). */
+/** Unit tests for the pipeline board (UC-6), the lead outcome (UC-9) and the sales forecast page (UC-10), no database needed. */
 class PipelineControllerTest {
 
     private LeadService leadService;
+    private SalesForecastService salesForecastService;
     private ContractService contractService;
     private User user;
     private MockMvc mvc;
@@ -41,6 +50,7 @@ class PipelineControllerTest {
     @BeforeEach
     void setUp() {
         leadService = mock(LeadService.class);
+        salesForecastService = mock(SalesForecastService.class);
         contractService = mock(ContractService.class);
         UserService userService = mock(UserService.class);
         AuthenticationUtils authenticationUtils = mock(AuthenticationUtils.class);
@@ -53,7 +63,7 @@ class PipelineControllerTest {
         when(leadService.findPipelineLeads(anyInt(), anyBoolean(), anyInt()))
                 .thenReturn(new PageImpl<>(List.of(lead(11, PipelineStage.NEW), lead(12, PipelineStage.PROPOSAL)), PageRequest.of(0, 50), 2));
 
-        mvc = MockMvcBuilders.standaloneSetup(new PipelineController(leadService, contractService, userService, authenticationUtils)).build();
+        mvc = MockMvcBuilders.standaloneSetup(new PipelineController(leadService, salesForecastService, contractService, userService, authenticationUtils)).build();
     }
 
     // ---- board ----
@@ -85,6 +95,20 @@ class PipelineControllerTest {
         when(contractService.findByLeadId(12)).thenReturn(new Contract());
 
         assertThat(openBoard("ROLE_EMPLOYEE").get("linkedLeadIds")).isEqualTo(Set.of(12));
+    }
+
+    @Test
+    void boardShowsTheWinRate() throws Exception {
+        assertThat(openBoard("ROLE_EMPLOYEE").get("winRate")).isNull();
+
+        when(leadService.winRate()).thenReturn(new BigDecimal("66.7"));
+        assertThat(openBoard("ROLE_EMPLOYEE").get("winRate")).hasToString("66.7");
+    }
+
+    @Test
+    void winRateText() {
+        assertThat(renderWinRate(new BigDecimal("66.7"))).contains(">Win rate: 66.7%<");
+        assertThat(renderWinRate(null)).contains(">Win rate: no closed leads yet<");
     }
 
     @ParameterizedTest
@@ -156,11 +180,132 @@ class PipelineControllerTest {
         verifyNoInteractions(leadService);
     }
 
+    // ---- outcome (UC-9) ----
+
+    @Test
+    void savedOutcomeReturnsToTheLead() throws Exception {
+        mvc.perform(outcome("LOST", "Price too high"))
+                .andExpect(redirectedUrl("/employee/lead/show/11"))
+                .andExpect(flash().attribute("successMessage", "The lead is marked as LOST."));
+
+        verify(leadService).markOutcome(11, "LOST", "Price too high", 2, false);
+    }
+
+    @Test
+    void refusedOutcomeShowsTheReasonAndKeepsTheInput() throws Exception {
+        outcomeFailsWith(new IllegalArgumentException("Invalid lead outcome."));
+
+        mvc.perform(outcome("LOST", "my text"))
+                .andExpect(redirectedUrl("/employee/lead/show/11"))
+                .andExpect(flash().attribute("errorMessage", "Invalid lead outcome."))
+                .andExpect(flash().attribute("outcome", "LOST"))
+                .andExpect(flash().attribute("lostReason", "my text"))
+                .andExpect(flash().attributeCount(3));
+    }
+
+    @Test
+    void missingOutcomeAndReasonArePassedToTheService() throws Exception {
+        mvc.perform(post("/employee/pipeline/outcome").param("leadId", "11").principal(loginAs("ROLE_MANAGER")))
+                .andExpect(redirectedUrl("/employee/lead/show/11"));
+
+        verify(leadService).markOutcome(11, null, null, 2, true);
+    }
+
+    @Test
+    void outcomeHistoryFailureShowsTryAgain() throws Exception {
+        outcomeFailsWith(new DataIntegrityViolationException("no history"));
+
+        mvc.perform(outcome("WON", ""))
+                .andExpect(flash().attribute("errorMessage", "The stage could not be changed. Please try again."));
+    }
+
+    @Test
+    void outcomeOfSomeoneElsesOrUnknownLeadIsRefused() throws Exception {
+        outcomeFailsWith(new AccessDeniedException("not yours"));
+        mvc.perform(outcome("WON", "")).andExpect(view().name("error/access-denied"));
+
+        outcomeFailsWith(new NoSuchElementException());
+        mvc.perform(outcome("WON", "")).andExpect(view().name("error/not-found"));
+    }
+
+    // ---- sales forecast (UC-10) ----
+
+    @Test
+    void forecastPageOpensWithoutAResult() throws Exception {
+        mvc.perform(get("/manager/sales-forecast").principal(loginAs("ROLE_MANAGER")))
+                .andExpect(view().name("pipeline/sales-forecast"))
+                .andExpect(model().attributeDoesNotExist("forecast", "errorMessage"));
+        verifyNoInteractions(salesForecastService);
+    }
+
+    @Test
+    void generateShowsTheForecast() throws Exception {
+        SalesForecast result = new SalesForecast(new BigDecimal("0.00"), List.of(), List.of());
+        when(salesForecastService.forecast(LocalDate.of(2027, 1, 1), LocalDate.of(2027, 1, 31))).thenReturn(result);
+
+        mvc.perform(generate("2027-01-01", "2027-01-31"))
+                .andExpect(model().attribute("forecast", result))
+                .andExpect(model().attribute("from", "2027-01-01"))
+                .andExpect(model().attribute("to", "2027-01-31"));
+    }
+
+    @Test
+    void refusedPeriodShowsTheMessage() throws Exception {
+        when(salesForecastService.forecast(any(), any())).thenThrow(new IllegalArgumentException("End date must be on or after the start date."));
+
+        mvc.perform(generate("2027-01-31", "2027-01-01"))
+                .andExpect(view().name("pipeline/sales-forecast"))
+                .andExpect(model().attribute("errorMessage", "End date must be on or after the start date."))
+                .andExpect(model().attributeDoesNotExist("forecast"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "abc", "2027-02-30", "31/01/2027", "+12027-01-01"})
+    void textThatIsNotADateIsPassedAsNull(String from) throws Exception {
+        mvc.perform(generate(from, "2027-12-31")).andExpect(view().name("pipeline/sales-forecast"));
+
+        verify(salesForecastService).forecast(null, LocalDate.of(2027, 12, 31));
+    }
+
+    @Test
+    void inactiveUserCannotSaveAnOutcomeOrOpenTheForecast() throws Exception {
+        user.setStatus("inactive");
+
+        mvc.perform(outcome("WON", "")).andExpect(view().name("error/account-inactive"));
+        mvc.perform(generate("2027-01-01", "2027-01-31")).andExpect(view().name("error/account-inactive"));
+        verifyNoInteractions(leadService, salesForecastService);
+    }
+
     // ---- helpers ----
+
+    private MockHttpServletRequestBuilder outcome(String outcome, String reason) {
+        return post("/employee/pipeline/outcome").param("leadId", "11").param("outcome", outcome).param("lostReason", reason)
+                .principal(loginAs("ROLE_EMPLOYEE"));
+    }
+
+    private void outcomeFailsWith(RuntimeException e) {
+        doThrow(e).when(leadService).markOutcome(anyInt(), any(), any(), anyInt(), anyBoolean());
+    }
+
+    private MockHttpServletRequestBuilder generate(String from, String to) {
+        return get("/manager/sales-forecast").param("from", from).param("to", to).principal(loginAs("ROLE_MANAGER"));
+    }
 
     private Map<String, Object> openBoard(String role) throws Exception {
         return mvc.perform(get("/employee/pipeline").principal(loginAs(role)))
                 .andExpect(view().name("pipeline/board")).andReturn().getModelAndView().getModel();
+    }
+
+    private static String renderWinRate(BigDecimal winRate) {
+        ClassLoaderTemplateResolver resolver = new ClassLoaderTemplateResolver();
+        resolver.setPrefix("templates/");
+        resolver.setSuffix(".html");
+        SpringTemplateEngine engine = new SpringTemplateEngine();
+        engine.setTemplateResolver(resolver);
+
+        Context context = new Context();
+        context.setVariable("winRate", winRate);
+        return engine.process("pipeline/board", Set.of("p#win-rate"), context);
     }
 
     private MockHttpServletRequestBuilder move(String stage) {

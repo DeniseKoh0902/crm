@@ -23,6 +23,7 @@
             <div th:insert="~{/general/page-titles.html}"></div>
 
             <h4 class="card-title">Pipeline Board</h4>
+            <p id="win-rate" th:text="${winRate != null ? 'Win rate: ' + winRate + '%' : 'Win rate: no closed leads yet'}"></p>
             <div th:if="${successMessage != null}" class="alert alert-success" role="status" th:text="${successMessage}"></div>
             <div th:if="${errorMessage != null}" class="alert alert-danger" role="alert" th:text="${errorMessage}"></div>
 

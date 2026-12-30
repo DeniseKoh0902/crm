@@ -18,7 +18,7 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Refreshes the scores of all leads when the app starts and every midnight (UC-7).
- * It has its own timer because @EnableScheduling would stop the app from starting (see ContractExpirationChecker).
+ * It has its own timer, so that a failed refresh can be tried again after 60 seconds, then less often.
  */
 @Component
 public class LeadScoreRefresher {

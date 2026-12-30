@@ -1,10 +1,12 @@
 package site.easy.to.build.crm.service.ticket;
 
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import site.easy.to.build.crm.entity.Ticket;
 import site.easy.to.build.crm.entity.TicketStatusHistory;
 import site.easy.to.build.crm.repository.TicketRepository;
@@ -40,13 +42,15 @@ class TicketStatusServiceImplTest {
 
     private TicketRepository ticketRepository;
     private TicketStatusHistoryRepository historyRepository;
+    private EntityManager entityManager;
     private TicketStatusServiceImpl service;
 
     @BeforeEach
     void setUp() {
         ticketRepository = mock(TicketRepository.class);
         historyRepository = mock(TicketStatusHistoryRepository.class);
-        service = new TicketStatusServiceImpl(ticketRepository, historyRepository);
+        entityManager = mock(EntityManager.class);
+        service = new TicketStatusServiceImpl(ticketRepository, historyRepository, entityManager);
     }
 
     static Stream<String> allowedChanges() {
@@ -158,11 +162,44 @@ class TicketStatusServiceImplTest {
 
     @Test
     void unknownTicketIsRejected() {
-        when(ticketRepository.findByTicketId(anyInt())).thenReturn(null);
+        when(ticketRepository.findAndLockByTicketId(anyInt())).thenReturn(null);
 
         assertThatThrownBy(() -> service.changeStatus(99, "assigned", "shahir", null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Ticket not found.");
+        verifyNothingSaved();
+    }
+
+    /** The page loaded "in-progress", but the scheduler escalated the ticket before staff got the lock. */
+    @Test
+    void statusReadAfterTheLockIsUsedNotTheOldOne() {
+        Ticket ticket = ticketWithStatus("in-progress");
+        doAnswer(call -> {
+            ticket.setStatus("escalated");
+            return null;
+        }).when(entityManager).refresh(ticket);
+
+        // Allowed from in-progress, but not from escalated
+        assertThatThrownBy(() -> service.changeStatus(1, "on-hold", "shahir", null))
+                .hasMessage("A ticket cannot change from escalated to on-hold.");
+        verifyNothingSaved();
+
+        // Allowed from both, and the history shows the real old status
+        service.changeStatus(1, "resolved", "shahir", null);
+        assertThat(savedEntry().getOldStatus()).isEqualTo("escalated");
+
+        InOrder order = inOrder(ticketRepository, entityManager);
+        order.verify(ticketRepository).findAndLockByTicketId(1);
+        order.verify(entityManager).refresh(ticket);
+    }
+
+    /** Only the scheduler may do this (UC-13). */
+    @Test
+    void staffCannotEscalateWhileWaitingForTheCustomer() {
+        ticketWithStatus("pending-customer-response");
+
+        assertThatThrownBy(() -> service.changeStatus(1, "escalated", "shahir", null))
+                .hasMessage("A ticket cannot change from pending-customer-response to escalated.");
         verifyNothingSaved();
     }
 
@@ -188,7 +225,7 @@ class TicketStatusServiceImplTest {
         Ticket ticket = new Ticket();
         ticket.setTicketId(1);
         ticket.setStatus(status);
-        when(ticketRepository.findByTicketId(1)).thenReturn(ticket);
+        when(ticketRepository.findAndLockByTicketId(1)).thenReturn(ticket);
         return ticket;
     }
 

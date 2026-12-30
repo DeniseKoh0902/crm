@@ -1,5 +1,6 @@
 package site.easy.to.build.crm.service.ticket;
 
+import jakarta.persistence.EntityManager;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import site.easy.to.build.crm.entity.Ticket;
@@ -31,10 +32,13 @@ public class TicketStatusServiceImpl implements TicketStatusService {
 
     private final TicketRepository ticketRepository;
     private final TicketStatusHistoryRepository historyRepository;
+    private final EntityManager entityManager;
 
-    public TicketStatusServiceImpl(TicketRepository ticketRepository, TicketStatusHistoryRepository historyRepository) {
+    public TicketStatusServiceImpl(TicketRepository ticketRepository, TicketStatusHistoryRepository historyRepository,
+                                   EntityManager entityManager) {
         this.ticketRepository = ticketRepository;
         this.historyRepository = historyRepository;
+        this.entityManager = entityManager;
     }
 
     @Override
@@ -56,10 +60,12 @@ public class TicketStatusServiceImpl implements TicketStatusService {
             throw new IllegalArgumentException("The note cannot be longer than " + MAX_NOTE + " characters.");
         }
 
-        Ticket ticket = ticketRepository.findByTicketId(ticketId);
+        Ticket ticket = ticketRepository.findAndLockByTicketId(ticketId);
         if (ticket == null) {
             throw new IllegalArgumentException("Ticket not found.");
         }
+        // The page already loaded this ticket, so read it again: the status may have changed before the lock
+        entityManager.refresh(ticket);
         String oldStatus = ticket.getStatus();
         if (!getAllowedNextStatuses(oldStatus).contains(newStatus)) {
             throw new IllegalArgumentException("A ticket cannot change from " + oldStatus + " to " + newStatus + ".");

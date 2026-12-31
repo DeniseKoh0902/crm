@@ -14,6 +14,8 @@ import site.easy.to.build.crm.entity.LeadAction;
 import site.easy.to.build.crm.entity.PipelineStage;
 import site.easy.to.build.crm.service.contract.ContractService;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -23,6 +25,7 @@ public class LeadServiceImpl implements LeadService {
 
     private static final int BOARD_PAGE_SIZE = 50;
     private static final int MAX_HISTORY_LENGTH = 255;
+    private static final int MAX_REASON_LENGTH = 200;
 
     private final LeadRepository leadRepository;
     private final LeadActionService leadActionService;
@@ -130,13 +133,7 @@ public class LeadServiceImpl implements LeadService {
     @Override
     @Transactional
     public void moveStage(int leadId, String stage, int userId, boolean manager) {
-        Lead lead = leadRepository.findForUpdate(leadId);
-        if (lead == null) {
-            throw new NoSuchElementException("Lead not found.");
-        }
-        if (!manager && (lead.getEmployee() == null || lead.getEmployee().getId() != userId)) {
-            throw new AccessDeniedException("The lead is not assigned to this employee.");
-        }
+        Lead lead = lockLead(leadId, userId, manager);
         PipelineStage newStage = parseStage(stage);
         if (!newStage.isOpen()) {
             throw new IllegalArgumentException("Use the lead outcome controls to mark a lead as won or lost.");
@@ -159,6 +156,45 @@ public class LeadServiceImpl implements LeadService {
 
     @Override
     @Transactional
+    public void markOutcome(int leadId, String outcome, String lostReason, int userId, boolean manager) {
+        Lead lead = lockLead(leadId, userId, manager);
+        boolean lost = PipelineStage.LOST.name().equals(outcome);
+        if (!lost && !PipelineStage.WON.name().equals(outcome)) {
+            throw new IllegalArgumentException("Invalid lead outcome.");
+        }
+        String reason = lost ? checkLostReason(lostReason) : null;
+
+        PipelineStage oldStage = lead.getPipelineStage();
+        PipelineStage newStage = lost ? PipelineStage.LOST : PipelineStage.WON;
+        if (newStage == oldStage && (!lost || reason.equals(lead.getLostReason()))) {
+            return;
+        }
+        if (lost && contractService.findByLeadId(leadId) != null) {
+            throw new IllegalArgumentException("A lead linked to a contract cannot be marked LOST.");
+        }
+
+        lead.setPipelineStage(newStage);
+        lead.setLostReason(reason);
+        leadRepository.save(lead);
+        if (newStage == oldStage) {
+            recordHistory(lead, "Lost reason updated: " + reason);
+        } else {
+            recordHistory(lead, "Outcome changed " + oldStage + " -> " + newStage + (lost ? "; reason: " + reason : ""));
+        }
+    }
+
+    @Override
+    public BigDecimal winRate() {
+        long won = leadRepository.countByPipelineStage(PipelineStage.WON);
+        long closed = won + leadRepository.countByPipelineStage(PipelineStage.LOST);
+        if (closed == 0) {
+            return null;
+        }
+        return BigDecimal.valueOf(won * 100).divide(BigDecimal.valueOf(closed), 1, RoundingMode.HALF_UP);
+    }
+
+    @Override
+    @Transactional
     public int moveToCustomer(int fromCustomerId, int toCustomerId) {
         if (fromCustomerId == toCustomerId) {
             return 0;
@@ -166,6 +202,29 @@ public class LeadServiceImpl implements LeadService {
         int moved = leadRepository.moveToCustomer(fromCustomerId, toCustomerId);
         leadScoringService.recalculateForCustomer(toCustomerId); // the moved leads now use this customer's phone and email
         return moved;
+    }
+
+    // Locks the lead until the transaction ends, so two changes at the same time cannot mix
+    private Lead lockLead(int leadId, int userId, boolean manager) {
+        Lead lead = leadRepository.findForUpdate(leadId);
+        if (lead == null) {
+            throw new NoSuchElementException("Lead not found.");
+        }
+        if (!manager && (lead.getEmployee() == null || lead.getEmployee().getId() != userId)) {
+            throw new AccessDeniedException("The lead is not assigned to this employee.");
+        }
+        return lead;
+    }
+
+    private String checkLostReason(String lostReason) {
+        String reason = lostReason == null ? "" : lostReason.strip();
+        if (reason.isEmpty()) {
+            throw new IllegalArgumentException("Please give a reason why the lead was lost.");
+        }
+        if (reason.length() > MAX_REASON_LENGTH) {
+            throw new IllegalArgumentException("The lost reason cannot be longer than " + MAX_REASON_LENGTH + " characters.");
+        }
+        return reason;
     }
 
     private PipelineStage parseStage(String stage) {

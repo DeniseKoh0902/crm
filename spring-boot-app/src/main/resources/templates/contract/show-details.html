@@ -72,6 +72,8 @@
                     <div class="card">
                         <div class="card-body">
                             <h4 class="card-title">Contract Details</h4>
+                            <div class="alert alert-success" th:if="${successMessage}" th:text="${successMessage}"></div>
+                            <div class="alert alert-danger" th:if="${errorMessage}" th:text="${errorMessage}"></div>
                             <div class="row">
                                 <div class="col-md-2 col-xs-6 b-r"> <strong>Contract</strong>
                                     <br>
@@ -87,7 +89,7 @@
                                 </div>
                                 <div class="col-md-2 col-xs-6 b-r"> <strong>Status</strong>
                                     <br>
-                                    <p class="text-muted" th:text="${contract.status}"></p>
+                                    <p class="text-muted" th:text="${#strings.replace(contract.status, '-', ' ')}"></p>
                                 </div>
                                 <div class="col-md-2 col-xs-6"> <strong>Start Date</strong>
                                     <br>
@@ -96,6 +98,10 @@
                                 <div class="col-md-4 col-xs-6"> <strong>End Date</strong>
                                     <br>
                                     <p class="text-muted" th:text="${contract.endDate}"></p>
+                                </div>
+                                <div class="col-md-4 col-xs-6"> <strong>Amount (RM)</strong>
+                                    <br>
+                                    <p class="text-muted" th:text="${contract.amount}"></p>
                                 </div>
                                 <div class="col-md-12">
                                     <h4 class="card-title">Contract Description</h4>
@@ -117,6 +123,49 @@
                                 </div>
                             </div>
                             <hr>
+                            <h4 class="card-title">Approval</h4>
+                            <form class="d-inline" method="post" th:if="${contract.status == 'draft' or contract.status == 'rejected'}"
+                                  th:action="@{/employee/contract/submit/{id}(id=${contract.contractId})}">
+                                <button type="submit" class="btn btn-primary">Submit for approval</button>
+                            </form>
+                            <div th:if="${contract.status == 'pending-approval'}">
+                                <p class="text-muted">Waiting for a manager's decision. The contract cannot be edited until then.</p>
+                                <th:block th:if="${#authorization.expression('hasRole(''ROLE_MANAGER'')')}">
+                                    <form method="post" th:action="@{/employee/contract/manager/approve/{id}(id=${contract.contractId})}">
+                                        <button type="submit" class="btn btn-success">Approve</button>
+                                    </form>
+                                    <form class="m-t-20" method="post" th:action="@{/employee/contract/manager/reject/{id}(id=${contract.contractId})}">
+                                        <label for="reason">Reason for rejection (required, at most 500 characters):</label>
+                                        <textarea id="reason" name="reason" class="form-control" rows="3" maxlength="500" required th:text="${reason}"></textarea>
+                                        <button type="submit" class="btn btn-danger m-t-10">Reject</button>
+                                    </form>
+                                </th:block>
+                            </div>
+                            <a class="btn btn-secondary" th:if="${editable}" th:href="@{/employee/contract/update/{id}(id=${contract.contractId})}">Edit</a>
+                            <form class="d-inline" method="post" th:each="option : ${closeOptions}"
+                                  th:action="@{/employee/contract/close/{id}(id=${contract.contractId})}">
+                                <input type="hidden" name="newStatus" th:value="${option}">
+                                <button type="submit" class="btn btn-outline-secondary" th:text="${option == 'canceled' ? 'Cancel contract' : 'Archive contract'}"></button>
+                            </form>
+
+                            <h4 class="card-title m-t-30">Approval History</h4>
+                            <p class="text-muted" th:if="${#lists.isEmpty(approvalHistory)}">Not submitted yet.</p>
+                            <div class="table-responsive" th:unless="${#lists.isEmpty(approvalHistory)}">
+                                <table class="table table-bordered">
+                                    <thead>
+                                    <tr><th>Date</th><th>From</th><th>To</th><th>By</th><th>Reason</th></tr>
+                                    </thead>
+                                    <tbody>
+                                    <tr th:each="step : ${approvalHistory}">
+                                        <td th:text="${#temporals.format(step.createdAt, 'yyyy-MM-dd HH:mm')}"></td>
+                                        <td th:text="${#strings.replace(step.oldStatus, '-', ' ')}"></td>
+                                        <td th:text="${#strings.replace(step.newStatus, '-', ' ')}"></td>
+                                        <td th:text="${step.changedBy}"></td>
+                                        <td th:text="${step.reason}"></td>
+                                    </tr>
+                                    </tbody>
+                                </table>
+                            </div>
                         </div>
                     </div>
                 </div>

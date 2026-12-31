@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+
+<div th:insert="~{/general/head.html}"></div>
+
+<!-- Editable CSS -->
+<link rel="stylesheet" type="text/css" th:href="@{/css/dataTables.bootstrap4.css}">
+<link rel="stylesheet" type="text/css" th:href="@{/css/responsive.dataTables.min.css}">
+<!-- Custom CSS -->
+<link th:href="@{/css/style.min.css}" rel="stylesheet">
+</head>
+
+<body class="skin-blue fixed-layout">
+<div class="preloader">
+    <div class="loader">
+        <div class="loader__figure"></div>
+        <p class="loader__label">CRM</p>
+    </div>
+</div>
+<div id="main-wrapper">
+    <div th:insert="~{/general/header.html}"></div>
+    <div th:insert="~{/general/left-sidebar.html}"></div>
+
+    <div class="page-wrapper">
+        <div class="container-fluid">
+            <div th:insert="~{/general/page-titles.html}"></div>
+
+            <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
+            <div th:if="${errorMessage}" class="alert alert-danger" th:text="${errorMessage}"></div>
+
+            <!-- UC-21 step 1 -->
+            <div class="card">
+                <div class="card-body">
+                    <h4 class="card-title">Campaigns</h4>
+                    <h6 class="card-subtitle">Emails made from a template and sent to a customer segment.</h6>
+                    <a th:href="${home + 'employee/campaigns/create'}" class="btn btn-info">Create Campaign</a>
+                    <p th:if="${#lists.isEmpty(campaigns)}" class="text-muted m-t-20">No campaigns yet.</p>
+                    <div th:unless="${#lists.isEmpty(campaigns)}" class="table-responsive m-t-20">
+                        <table class="table table-bordered table-striped">
+                            <thead>
+                            <tr>
+                                <th>Name</th><th>Subject</th><th>Template</th><th>Segment</th><th>Status</th><th>Created by</th><th>Created</th><th></th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr th:each="c : ${campaigns}">
+                                <td th:text="${c.name}"></td>
+                                <td th:text="${c.subject}"></td>
+                                <td th:text="${c.template.name}"></td>
+                                <td th:text="${c.segment.name}"></td>
+                                <td th:text="${c.status}"></td>
+                                <td th:text="${c.createdBy.username}"></td>
+                                <td th:text="${#temporals.format(c.createdAt, 'd MMM yyyy, h:mm a')}"></td>
+                                <td>
+                                    <a th:if="${c.status.name() == 'DRAFT'}" th:href="${home + 'employee/campaigns/' + c.id + '/edit'}"
+                                       class="btn btn-secondary">Edit</a>
+                                </td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div th:insert="~{/general/right-sidebar.html}"></div>
+        </div>
+    </div>
+    <div th:insert="~{/general/footer.html}"></div>
+</div>
+
+<script th:inline="javascript">
+    var home = /*[[${home}]]*/ null;
+</script>
+<script th:src="@{/js/library/jquery-3.2.1.min.js}" type="text/javascript"></script>
+<script th:src="@{/js/library/popper.min.js}" type="text/javascript"></script>
+<script th:src="@{/js/library/bootstrap.min.js}" type="text/javascript"></script>
+<script th:src="@{/js/library/perfect-scrollbar.jquery.min.js}" type="text/javascript"></script>
+<script th:src="@{/js/library/waves.js}" type="text/javascript"></script>
+<script th:src="@{/js/library/sidebarmenu.js}" type="text/javascript"></script>
+<script th:src="@{/js/library/sticky-kit.min.js}"></script>
+<script th:src="@{/js/library/jquery.sparkline.min.js}" type="text/javascript"></script>
+<script th:src="@{/js/library/custom.min.js}" type="text/javascript"></script>
+</body>
+</html>

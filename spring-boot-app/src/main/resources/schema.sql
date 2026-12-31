@@ -659,6 +659,33 @@ CREATE TABLE IF NOT EXISTS `customer_segment` (
   UNIQUE KEY `uk_customer_segment_name` (`name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+--
+-- Table structure for table `campaign` (Module 5, UC-21 Create Campaign from Template)
+-- The foreign keys stop a template or segment that a campaign uses from being deleted.
+-- `scheduled_at` is for UC-23; `sent_at`, `sent_count` and `failed_count` are for UC-24.
+--
+
+CREATE TABLE IF NOT EXISTS `campaign` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `name` varchar(100) NOT NULL,
+  `subject` varchar(150) NOT NULL,
+  `template_id` int unsigned NOT NULL,
+  `segment_id` int NOT NULL,
+  `status` varchar(20) NOT NULL DEFAULT 'DRAFT',
+  `created_by` int NOT NULL,
+  `created_at` datetime NOT NULL,
+  `scheduled_at` datetime DEFAULT NULL,
+  `sent_at` datetime DEFAULT NULL,
+  `sent_count` int NOT NULL DEFAULT 0,
+  `failed_count` int NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_campaign_name` (`name`),
+  KEY `idx_campaign_status_scheduled` (`status`, `scheduled_at`),
+  CONSTRAINT `fk_campaign_template` FOREIGN KEY (`template_id`) REFERENCES `email_template` (`template_id`),
+  CONSTRAINT `fk_campaign_segment` FOREIGN KEY (`segment_id`) REFERENCES `customer_segment` (`id`),
+  CONSTRAINT `fk_campaign_user` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;

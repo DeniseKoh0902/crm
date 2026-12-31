@@ -168,6 +168,13 @@
                         <li><a th:href="${home + 'employee/email-template/create'}">Create Template</a></li>
                     </ul>
                 </li>
+                <li class="nav-small-cap">--- Campaigns</li>
+                <li>
+                    <a class="waves-effect waves-dark" th:href="${home + 'employee/campaigns'}">
+                        <i class="fas fa-bullhorn"></i>
+                        <span class="hide-menu">Campaigns</span>
+                    </a>
+                </li>
             </ul>
             <ul id="sidebarnav" th:if="${#authorization.expression('hasRole(''ROLE_CUSTOMER'')')}">
                 <li class="user-pro">

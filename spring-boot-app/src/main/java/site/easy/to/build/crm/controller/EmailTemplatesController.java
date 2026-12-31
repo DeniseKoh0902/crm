@@ -13,6 +13,8 @@ import site.easy.to.build.crm.entity.settings.ContractEmailSettings;
 import site.easy.to.build.crm.entity.settings.EmailSettings;
 import site.easy.to.build.crm.entity.settings.LeadEmailSettings;
 import site.easy.to.build.crm.entity.settings.TicketEmailSettings;
+import site.easy.to.build.crm.service.campaign.CampaignPlaceholders;
+import site.easy.to.build.crm.service.campaign.CampaignService;
 import site.easy.to.build.crm.service.email.EmailTemplateService;
 import site.easy.to.build.crm.service.settings.ContractEmailSettingsService;
 import site.easy.to.build.crm.service.settings.LeadEmailSettingsService;
@@ -42,9 +44,11 @@ public class EmailTemplatesController {
     private final ContractEmailSettingsService contractEmailSettingsService;
     private final TicketEmailSettingsService ticketEmailSettingsService;
     private final LeadEmailSettingsService leadEmailSettingsService;
+    private final CampaignService campaignService;
 
     public EmailTemplatesController(EntityManager entityManager, EmailTemplateService emailTemplateService, AuthenticationUtils authenticationUtils,
-                                    UserService userService, ContractEmailSettingsService contractEmailSettingsService, TicketEmailSettingsService ticketEmailSettingsService, LeadEmailSettingsService leadEmailSettingsService) {
+                                    UserService userService, ContractEmailSettingsService contractEmailSettingsService, TicketEmailSettingsService ticketEmailSettingsService, LeadEmailSettingsService leadEmailSettingsService,
+                                    CampaignService campaignService) {
         this.entityManager = entityManager;
         this.emailTemplateService = emailTemplateService;
         this.authenticationUtils = authenticationUtils;
@@ -52,6 +56,7 @@ public class EmailTemplatesController {
         this.contractEmailSettingsService = contractEmailSettingsService;
         this.ticketEmailSettingsService = ticketEmailSettingsService;
         this.leadEmailSettingsService = leadEmailSettingsService;
+        this.campaignService = campaignService;
     }
 
     @GetMapping("/show/{id}")
@@ -109,6 +114,7 @@ public class EmailTemplatesController {
             }
         }
 
+        tags.addAll(CampaignPlaceholders.ALLOWED); // for campaigns (UC-21)
         model.addAttribute("tags", tags);
         return "email-template/create-template";
     }
@@ -163,6 +169,7 @@ public class EmailTemplatesController {
             }
         }
 
+        tags.addAll(CampaignPlaceholders.ALLOWED); // for campaigns (UC-21)
         model.addAttribute("tags", tags);
         model.addAttribute("emailTemplate", emailTemplate);
         return "email-template/update-template";
@@ -191,7 +198,7 @@ public class EmailTemplatesController {
     }
 
     @PostMapping("/delete/{id}")
-    public String deleteEmailTemplate(@PathVariable("id") int id, Authentication authentication) throws InvocationTargetException, NoSuchMethodException, IllegalAccessException {
+    public String deleteEmailTemplate(@PathVariable("id") int id, Authentication authentication, RedirectAttributes redirectAttributes) throws InvocationTargetException, NoSuchMethodException, IllegalAccessException {
         EmailTemplate emailTemplate = emailTemplateService.findByTemplateId(id);
 
         User employee = emailTemplate.getUser();
@@ -203,6 +210,11 @@ public class EmailTemplatesController {
 
         if (!AuthorizationUtil.checkIfUserAuthorized(employee, loggedInUser)) {
             return "error/access-denied";
+        }
+
+        if (campaignService.usesTemplate(id)) {
+            redirectAttributes.addFlashAttribute("errorMessage", "This template is used by a campaign and cannot be deleted.");
+            return "redirect:/employee/email-template/my-templates";
         }
 
         ContractEmailSettings contractEmailSettings = contractEmailSettingsService.findByUserId(userId);

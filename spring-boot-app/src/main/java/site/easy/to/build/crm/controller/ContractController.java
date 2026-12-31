@@ -25,12 +25,10 @@ import site.easy.to.build.crm.google.model.gmail.Attachment;
 import site.easy.to.build.crm.google.service.acess.GoogleAccessService;
 import site.easy.to.build.crm.google.service.drive.GoogleDriveApiService;
 import site.easy.to.build.crm.google.service.gmail.GoogleGmailApiService;
-import site.easy.to.build.crm.service.audit.AuditLogService;
+import site.easy.to.build.crm.service.contract.ContractApprovalService;
 import site.easy.to.build.crm.service.contract.ContractService;
 import site.easy.to.build.crm.service.customer.CustomerService;
 import site.easy.to.build.crm.service.drive.GoogleDriveFileService;
-import site.easy.to.build.crm.service.email.EmailException;
-import site.easy.to.build.crm.service.email.EmailService;
 import site.easy.to.build.crm.service.file.FileService;
 import site.easy.to.build.crm.service.lead.LeadService;
 import site.easy.to.build.crm.service.settings.ContractEmailSettingsService;
@@ -43,7 +41,6 @@ import java.lang.reflect.Method;
 import java.security.GeneralSecurityException;
 import java.time.LocalDateTime;
 import java.util.*;
-import java.util.function.IntConsumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -69,8 +66,7 @@ public class ContractController {
     private final EntityManager entityManager;
     private final ContractEmailSettingsService contractEmailSettingsService;
     private final GoogleGmailApiService googleGmailApiService;
-    private final EmailService emailService;
-    private final AuditLogService auditLogService;
+    private final ContractApprovalService contractApprovalService;
 
     @Autowired
     public ContractController(ContractService contractService, AuthenticationUtils authenticationUtils, UserService userService,
@@ -78,8 +74,7 @@ public class ContractController {
                               FileUtil fileUtil, FileService fileService, GoogleDriveFileService googleDriveFileService,
                               ContractExpirationChecker contractExpirationChecker, EntityManager entityManager,
                               ContractEmailSettingsService contractEmailSettingsService,
-                              GoogleGmailApiService googleGmailApiService, EmailService emailService,
-                              AuditLogService auditLogService) {
+                              GoogleGmailApiService googleGmailApiService, ContractApprovalService contractApprovalService) {
         this.contractService = contractService;
         this.authenticationUtils = authenticationUtils;
         this.userService = userService;
@@ -93,11 +88,10 @@ public class ContractController {
         this.entityManager = entityManager;
         this.contractEmailSettingsService = contractEmailSettingsService;
         this.googleGmailApiService = googleGmailApiService;
-        this.emailService = emailService;
-        this.auditLogService = auditLogService;
+        this.contractApprovalService = contractApprovalService;
     }
 
-    /** Never taken from the form: the status only changes through the approval actions below. */
+    /** Never taken from the form: the status only changes through ContractApprovalController. */
     @InitBinder("contract")
     void protectFields(WebDataBinder binder) {
         binder.setDisallowedFields("status", "createdAt", "user", "user.*", "lead", "lead.*", "customer", "customer.*");
@@ -129,86 +123,10 @@ public class ContractController {
         }
         model.addAttribute("contract", contract);
         model.addAttribute("attachments", attachments);
-        model.addAttribute("editable", contractService.isEditable(contract.getStatus()));
-        model.addAttribute("closeOptions", contractService.getCloseOptions(contract.getStatus()));
-        model.addAttribute("approvalHistory", contractService.getApprovalHistory(id));
+        model.addAttribute("editable", contractApprovalService.isEditable(contract.getStatus()));
+        model.addAttribute("closeOptions", contractApprovalService.getCloseOptions(contract.getStatus()));
+        model.addAttribute("approvalHistory", contractApprovalService.history(id));
         return "contract/show-details";
-    }
-
-    @PostMapping("/submit/{id}")
-    public String submitForApproval(@PathVariable("id") int id, Authentication authentication, RedirectAttributes redirectAttributes) {
-        return changeStatus(id, authentication, redirectAttributes, "SUBMIT_CONTRACT", "Contract sent for approval",
-                userId -> contractService.submitForApproval(id, userId));
-    }
-
-    @PostMapping("/close/{id}")
-    public String closeContract(@PathVariable("id") int id, @RequestParam("newStatus") String newStatus,
-                                Authentication authentication, RedirectAttributes redirectAttributes) {
-        return changeStatus(id, authentication, redirectAttributes, "CLOSE_CONTRACT", "Contract closed",
-                userId -> contractService.closeContract(id, newStatus, userId));
-    }
-
-    @GetMapping("/manager/pending-approval")
-    public String showPendingApproval(Model model) {
-        model.addAttribute("contracts", contractService.findPendingApproval());
-        model.addAttribute("listTitle", "Contracts waiting for approval");
-        return "contract/contracts";
-    }
-
-    // Managers only: SecurityConfig protects every URL that contains /manager/
-    @PostMapping("/manager/approve/{id}")
-    public String approveContract(@PathVariable("id") int id, Authentication authentication, RedirectAttributes redirectAttributes) {
-        return changeStatus(id, authentication, redirectAttributes, "APPROVE_CONTRACT", "Contract approved", userId -> {
-            contractService.approveContract(id, userId);
-            sendDecisionEmail(id, "approved", null, redirectAttributes);
-        });
-    }
-
-    @PostMapping("/manager/reject/{id}")
-    public String rejectContract(@PathVariable("id") int id, @RequestParam(value = "reason", required = false) String reason,
-                                 Authentication authentication, RedirectAttributes redirectAttributes) {
-        redirectAttributes.addFlashAttribute("reason", reason);
-        return changeStatus(id, authentication, redirectAttributes, "REJECT_CONTRACT", "Contract rejected", userId -> {
-            contractService.rejectContract(id, userId, reason);
-            sendDecisionEmail(id, "rejected", reason, redirectAttributes);
-        });
-    }
-
-    /** Checks who is asking, makes the change, records it in the audit log and returns to the contract page. */
-    private String changeStatus(int id, Authentication authentication, RedirectAttributes redirectAttributes,
-                                String auditAction, String successMessage, IntConsumer change) {
-        Contract contract = contractService.findByContractId(id);
-        if (contract == null) {
-            return "error/not-found";
-        }
-        int userId = authenticationUtils.getLoggedInUserId(authentication);
-        User loggedInUser = userService.findById(userId);
-        if (loggedInUser.isInactiveUser()) {
-            return "error/account-inactive";
-        }
-        if (!AuthorizationUtil.checkIfUserAuthorized(contract.getUser(), loggedInUser) && !AuthorizationUtil.hasRole(authentication, "ROLE_MANAGER")) {
-            return "error/access-denied";
-        }
-        try {
-            change.accept(userId);
-            auditLogService.record(authentication, auditAction, "Contract #" + id, contract.getSubject());
-            redirectAttributes.addFlashAttribute("successMessage", successMessage);
-        } catch (IllegalArgumentException e) {
-            redirectAttributes.addFlashAttribute("errorMessage", e.getMessage());
-        }
-        return "redirect:/employee/contract/show-details/" + id;
-    }
-
-    /** The decision is already saved, so an email problem only shows a warning. */
-    private void sendDecisionEmail(int id, String decision, String reason, RedirectAttributes redirectAttributes) {
-        Contract contract = contractService.findByContractId(id);
-        String text = "Your contract \"" + contract.getSubject() + "\" (#" + id + ") was " + decision + "."
-                + (reason == null ? "" : "\n\nReason: " + reason.trim() + "\n\nYou can edit the contract and submit it again.");
-        try {
-            emailService.sendText(contract.getUser().getEmail(), "Contract " + decision + ": " + contract.getSubject(), text);
-        } catch (EmailException e) {
-            redirectAttributes.addFlashAttribute("warningMessage", "The decision is saved, but the email to the employee could not be sent.");
-        }
     }
 
     @GetMapping("/manager/show-all")
@@ -377,7 +295,7 @@ public class ContractController {
         if (!AuthorizationUtil.checkIfUserAuthorized(employee, loggedInUser) && !AuthorizationUtil.hasRole(authentication, "ROLE_MANAGER")) {
             return "error/access-denied";
         }
-        if (!contractService.isEditable(contract.getStatus())) {
+        if (!contractApprovalService.isEditable(contract.getStatus())) {
             return cannotEdit(id, redirectAttributes);
         }
 
@@ -452,7 +370,7 @@ public class ContractController {
             return "error/access-denied";
         }
         // Checked before the files are touched
-        if (!contractService.isEditable(prevContract.getStatus())) {
+        if (!contractApprovalService.isEditable(prevContract.getStatus())) {
             return cannotEdit(contract.getContractId(), redirectAttributes);
         }
         contract.setStatus(prevContract.getStatus());
@@ -534,7 +452,7 @@ public class ContractController {
         }
 
 
-        Contract currentContract = contractService.saveEdited(contract, userId);
+        Contract currentContract = contractApprovalService.saveEdited(contract);
         List<String> properties = DatabaseUtil.getColumnNames(entityManager, Contract.class);
         Map<String, Pair<String, String>> changes = LogEntityChanges.trackChanges(originalContract, currentContract, properties);
 

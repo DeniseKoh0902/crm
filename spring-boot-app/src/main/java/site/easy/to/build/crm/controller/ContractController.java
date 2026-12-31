@@ -217,6 +217,7 @@ public class ContractController {
         if (lead != null) {
             contract.setLead(lead);
         }
+        contract.setCustomer(customer);     // before the form can be shown again, so it keeps the chosen customer
 
         if (bindingResult.hasErrors()) {
             List<Customer> customers;
@@ -249,7 +250,6 @@ public class ContractController {
             return "contract/create";
         }
         contract.setContractId(0);     // always a new contract, whatever the form sent
-        contract.setCustomer(customer);
         contract.setUser(employee);
         contract.setGoogleDriveFolderId(folderId);
         contract.setCreatedAt(LocalDateTime.now());
@@ -363,7 +363,9 @@ public class ContractController {
         if (employee.isInactiveUser()) {
             return "error/account-inactive";
         }
-        if (customer == null || (customer.getUser().getId() != userId && !AuthorizationUtil.hasRole(authentication, "ROLE_MANAGER"))) {
+        // The current customer may belong to another employee, for example after a customer merge
+        boolean sameCustomer = prevContract.getCustomer() != null && prevContract.getCustomer().getCustomerId() == customerId;
+        if (customer == null || (!sameCustomer && customer.getUser().getId() != userId && !AuthorizationUtil.hasRole(authentication, "ROLE_MANAGER"))) {
             return "error/500";
         }
         if (!AuthorizationUtil.checkIfUserAuthorized(prevContract.getUser(), employee) && !AuthorizationUtil.hasRole(authentication, "ROLE_MANAGER")) {
@@ -374,6 +376,7 @@ public class ContractController {
             return cannotEdit(contract.getContractId(), redirectAttributes);
         }
         contract.setStatus(prevContract.getStatus());
+        contract.setCustomer(customer);     // before the form can be shown again, so it keeps the chosen customer
 
         if (bindingResult.hasErrors()) {
             List<Customer> customers;
@@ -418,7 +421,6 @@ public class ContractController {
             return "contract/update";
         }
 
-        contract.setCustomer(customer);
         contract.setGoogleDriveFolderId(folderId);
         contract.setCreatedAt(originalContract.getCreatedAt());
 

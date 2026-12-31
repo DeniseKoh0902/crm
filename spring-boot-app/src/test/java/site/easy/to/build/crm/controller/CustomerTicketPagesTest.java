@@ -97,7 +97,8 @@ class CustomerTicketPagesTest {
         when(ticketService.findCustomerTickets(7)).thenReturn(List.of(ticket));
         when(leadService.getCustomerLeads(7)).thenReturn(List.of(lead));
         when(leadService.findByLeadId(5)).thenReturn(lead);
-        when(contractService.getCustomerContracts(7)).thenReturn(List.of(contract));
+        when(contractService.getContractsVisibleToCustomer(7)).thenReturn(List.of(contract));
+        when(contractService.isVisibleToCustomer(contract)).thenReturn(true);
         when(contractService.findByContractId(5)).thenReturn(contract);
         when(ticketService.findByTicketId(5)).thenReturn(ticket);
         when(surveyService.isReadyToRate(any())).thenReturn(true);

@@ -21,11 +21,13 @@ public interface ContractRepository extends JpaRepository<Contract, Integer> {
 
     public List<Contract> findByUserIdOrderByCreatedAtDesc(int userId, Pageable pageable);
 
-    public List<Contract> findByCustomerCustomerIdOrderByCreatedAtDesc(int customerId, Pageable pageable);
+    List<Contract> findByCustomerCustomerIdAndStatusIn(int customerId, List<String> statuses);
+
+    List<Contract> findByCustomerCustomerIdAndStatusInOrderByCreatedAtDesc(int customerId, List<String> statuses, Pageable pageable);
 
     long countByUserId(int userId);
 
-    long countByCustomerCustomerId(int customerId);
+    long countByCustomerCustomerIdAndStatusIn(int customerId, List<String> statuses);
 
     void deleteAllByCustomer(Customer customer);
 

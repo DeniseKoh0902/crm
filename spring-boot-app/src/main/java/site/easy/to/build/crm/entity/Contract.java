@@ -55,7 +55,7 @@ public class Contract {
     @Column(name = "google_drive_folder_id")
     private String googleDriveFolderId;
 
-    @ManyToOne(cascade = CascadeType.ALL)
+    @ManyToOne     // no cascade: deleting a contract must not delete its lead
     @JoinColumn(name = "lead_id")
     private Lead lead;
 

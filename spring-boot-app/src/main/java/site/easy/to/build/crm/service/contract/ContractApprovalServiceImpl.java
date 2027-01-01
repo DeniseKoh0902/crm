@@ -1,14 +1,12 @@
 package site.easy.to.build.crm.service.contract;
 
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import site.easy.to.build.crm.entity.Contract;
 import site.easy.to.build.crm.entity.ContractApproval;
 import site.easy.to.build.crm.repository.ContractApprovalRepository;
 import site.easy.to.build.crm.repository.ContractRepository;
+import site.easy.to.build.crm.repository.ContractVersionRepository;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -39,10 +37,13 @@ public class ContractApprovalServiceImpl implements ContractApprovalService {
 
     private final ContractRepository contractRepository;
     private final ContractApprovalRepository approvalRepository;
+    private final ContractVersionRepository versionRepository;
 
-    public ContractApprovalServiceImpl(ContractRepository contractRepository, ContractApprovalRepository approvalRepository) {
+    public ContractApprovalServiceImpl(ContractRepository contractRepository, ContractApprovalRepository approvalRepository,
+                                       ContractVersionRepository versionRepository) {
         this.contractRepository = contractRepository;
         this.approvalRepository = approvalRepository;
+        this.versionRepository = versionRepository;
     }
 
     @Override
@@ -102,13 +103,17 @@ public class ContractApprovalServiceImpl implements ContractApprovalService {
     @Override
     @Transactional
     public Contract saveEdited(Contract contract) {
-        String oldStatus = require(contract.getContractId()).getStatus();
+        Contract current = require(contract.getContractId());
+        String oldStatus = current.getStatus();
         if (!isEditable(oldStatus)) {
             throw new IllegalArgumentException("A contract that is " + label(oldStatus) + " cannot be edited.");
         }
         String newStatus = REJECTED.equals(oldStatus) ? REJECTED : DRAFT;
+        // Before the change, for contracts that are older than the version history or were changed by a customer merge
+        versionRepository.saveIfChanged(current, "Before an edit", "System");
         contract.setStatus(newStatus);
         Contract saved = contractRepository.save(contract);
+        versionRepository.saveIfChanged(saved, "Edited", LoggedInUser.name());
         if (!newStatus.equals(oldStatus)) {
             addHistory(contract.getContractId(), oldStatus, newStatus, "Edited, so it needs a new approval");
         }
@@ -117,6 +122,10 @@ public class ContractApprovalServiceImpl implements ContractApprovalService {
 
     @Override
     public boolean isEditable(String status) {
+        return canEdit(status);
+    }
+
+    static boolean canEdit(String status) {
         return DRAFT.equals(status) || REJECTED.equals(status) || ACTIVE.equals(status) || "expired".equals(status);
     }
 
@@ -190,19 +199,7 @@ public class ContractApprovalServiceImpl implements ContractApprovalService {
     }
 
     private void addHistory(int contractId, String oldStatus, String newStatus, String reason) {
-        approvalRepository.save(new ContractApproval(contractId, oldStatus, newStatus, loggedInUser(), reason, LocalDateTime.now()));
-    }
-
-    /** The username, or the email address after a Google login. */
-    private static String loggedInUser() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null) {
-            throw new IllegalStateException("Nobody is logged in.");
-        }
-        if (authentication.getPrincipal() instanceof OAuth2User googleUser && googleUser.getAttribute("email") != null) {
-            return googleUser.getAttribute("email");
-        }
-        return authentication.getName();
+        approvalRepository.save(new ContractApproval(contractId, oldStatus, newStatus, LoggedInUser.name(), reason, LocalDateTime.now()));
     }
 
     private static LocalDate toDate(String date) {

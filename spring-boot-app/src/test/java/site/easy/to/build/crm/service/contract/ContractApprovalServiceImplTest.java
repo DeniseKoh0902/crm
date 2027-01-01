@@ -14,6 +14,7 @@ import site.easy.to.build.crm.entity.ContractApproval;
 import site.easy.to.build.crm.entity.Customer;
 import site.easy.to.build.crm.repository.ContractApprovalRepository;
 import site.easy.to.build.crm.repository.ContractRepository;
+import site.easy.to.build.crm.repository.ContractVersionRepository;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -33,6 +34,7 @@ class ContractApprovalServiceImplTest {
 
     private ContractRepository contracts;
     private ContractApprovalRepository approvals;
+    private ContractVersionRepository versions;
     private ContractApprovalServiceImpl service;
     private Contract contract;
 
@@ -40,6 +42,7 @@ class ContractApprovalServiceImplTest {
     void setUp() {
         contracts = mock(ContractRepository.class);
         approvals = mock(ContractApprovalRepository.class);
+        versions = mock(ContractVersionRepository.class);
         logIn("emma");
 
         contract = new Contract();
@@ -53,7 +56,7 @@ class ContractApprovalServiceImplTest {
         when(contracts.changeStatus(anyInt(), anyString(), anyString())).thenReturn(1);
         when(contracts.save(any())).thenAnswer(call -> call.getArgument(0));
 
-        service = new ContractApprovalServiceImpl(contracts, approvals);
+        service = new ContractApprovalServiceImpl(contracts, approvals, versions);
     }
 
     @AfterEach
@@ -167,6 +170,8 @@ class ContractApprovalServiceImplTest {
 
         assertThat(service.saveEdited(edited).getStatus()).isEqualTo(after);
         verify(approvals, times(before.equals(after) ? 0 : 1)).save(any());
+        verify(versions).saveIfChanged(contract, "Before an edit", "System");
+        verify(versions).saveIfChanged(edited, "Edited", "emma");
     }
 
     @ParameterizedTest

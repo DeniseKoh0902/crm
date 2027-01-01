@@ -6,6 +6,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import site.easy.to.build.crm.entity.Contract;
 import site.easy.to.build.crm.repository.ContractRepository;
+import site.easy.to.build.crm.repository.ContractVersionRepository;
 
 import java.util.List;
 
@@ -19,7 +20,17 @@ import static org.mockito.Mockito.verify;
 class ContractServiceImplTest {
 
     private final ContractRepository contracts = mock(ContractRepository.class);
-    private final ContractServiceImpl service = new ContractServiceImpl(contracts);
+    private final ContractVersionRepository versions = mock(ContractVersionRepository.class);
+    private final ContractServiceImpl service = new ContractServiceImpl(contracts, versions);
+
+    @Test
+    void aNewContractGetsItsFirstVersion() {
+        Contract contract = new Contract();
+
+        service.save(contract);
+
+        verify(versions).saveIfChanged(contract, "Created", "System");
+    }
 
     @ParameterizedTest
     @CsvSource({"active,true", "expired,true", "draft,false", "pending-approval,false", "rejected,false", "canceled,false", "archived,false"})

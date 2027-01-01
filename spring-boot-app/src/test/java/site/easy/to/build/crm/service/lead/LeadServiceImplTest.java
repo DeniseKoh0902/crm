@@ -4,6 +4,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
@@ -25,7 +26,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.*;
 
-/** Unit tests for Module 2, UC-6, UC-6.1, UC-7 (when the score is recalculated) and UC-9 Track Wins and Losses (no database needed). */
+/** Unit tests for Module 2, UC-6, UC-6.1, UC-7 (when the score is recalculated), UC-8 and UC-9 Track Wins and Losses (no database needed). */
 class LeadServiceImplTest {
 
     private static final int EMPLOYEE_ID = 2;
@@ -385,6 +386,126 @@ class LeadServiceImplTest {
         assertThat(service.moveToCustomer(5, 5)).isZero();
         verify(leadRepository, never()).moveToCustomer(anyInt(), anyInt());
         verifyNoInteractions(leadScoringService);
+    }
+
+    // ---- UC-8 ----
+
+    private Contract wonLead() {
+        lead.setPipelineStage(PipelineStage.WON);
+        lead.setName("Website project");
+        lead.setCustomer(new Customer());
+        when(leadRepository.findByLeadId(10)).thenReturn(lead);
+        when(contractService.save(any())).thenAnswer(call -> call.getArgument(0));
+        return new Contract();
+    }
+
+    @Test
+    void prepareFillsInSubjectCustomerAndLead() {
+        wonLead();
+
+        Contract contract = service.prepareContract(10, EMPLOYEE_ID, false);
+
+        assertThat(contract.getContractId()).isZero();
+        assertThat(contract.getSubject()).isEqualTo("Website project");
+        assertThat(contract.getCustomer()).isSameAs(lead.getCustomer());
+        assertThat(contract.getLead()).isSameAs(lead);
+        assertThat(contract.getStatus()).isEqualTo("draft");
+        assertThat(contract.getAmount()).isNull();
+        verify(contractService, never()).save(any());
+    }
+
+    @Test
+    void convertSavesOneDraftForTheLeadsCustomer() {
+        Contract contract = wonLead();
+        contract.setCustomer(new Customer()); // another customer, sent by the browser
+
+        assertThat(service.convertToContract(10, contract, EMPLOYEE_ID, false)).isSameAs(contract);
+
+        assertThat(contract.getCustomer()).isSameAs(lead.getCustomer());
+        assertThat(contract.getLead()).isSameAs(lead);
+        assertThat(contract.getStatus()).isEqualTo("draft");
+        assertThat(lead.getPipelineStage()).isEqualTo(PipelineStage.WON);
+        // The lock must come first, otherwise two people could both see "no contract yet"
+        InOrder order = inOrder(leadRepository, contractService);
+        order.verify(leadRepository).findForUpdate(10);
+        order.verify(contractService).findByLeadId(10);
+        order.verify(contractService).save(contract);
+        verify(leadRepository, never()).findByLeadId(anyInt());
+    }
+
+    @Test
+    void managerMayConvertAnyLead() {
+        Contract contract = wonLead();
+        lead.setEmployee(null);
+
+        assertThat(service.convertToContract(10, contract, 1, true)).isSameAs(contract);
+    }
+
+    @Test
+    void aLeadWithAContractGivesThatContract() {
+        Contract contract = wonLead();
+        Contract existing = new Contract();
+        when(contractService.findByLeadId(10)).thenReturn(existing);
+
+        assertThat(service.prepareContract(10, EMPLOYEE_ID, false)).isSameAs(existing);
+        assertThat(service.convertToContract(10, contract, EMPLOYEE_ID, false)).isSameAs(existing);
+        verify(contractService, never()).save(any());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = PipelineStage.class, names = "WON", mode = EnumSource.Mode.EXCLUDE)
+    void onlyAWonLeadCanBeConverted(PipelineStage stage) {
+        Contract contract = wonLead();
+        lead.setPipelineStage(stage);
+
+        assertNotConverted(contract, "Only a won lead can be converted to a contract.");
+    }
+
+    @Test
+    void aLeadWithoutCustomerCannotBeConverted() {
+        Contract contract = wonLead();
+        lead.setCustomer(null);
+
+        assertNotConverted(contract, "This lead has no customer, so it cannot be converted.");
+    }
+
+    @Test
+    void convertChecksTheLeadAndTheUserFirst() {
+        Contract contract = wonLead();
+        lead.setPipelineStage(PipelineStage.NEW);
+
+        assertThatThrownBy(() -> service.prepareContract(10, 3, false)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> service.convertToContract(10, contract, 3, false)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> service.prepareContract(99, 1, true)).isInstanceOf(NoSuchElementException.class);
+        assertThatThrownBy(() -> service.convertToContract(99, contract, 1, true)).isInstanceOf(NoSuchElementException.class);
+        verify(contractService, never()).save(any());
+    }
+
+    @Test
+    void aLeadWithAContractCannotBeDeleted() {
+        when(contractService.findByLeadId(10)).thenReturn(new Contract());
+
+        assertThatThrownBy(() -> service.delete(lead)).isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("A lead linked to a contract cannot be deleted.");
+        verify(leadRepository, never()).delete(any());
+    }
+
+    @Test
+    void aLeadWithoutAContractIsLockedAndDeleted() {
+        service.delete(lead);
+
+        InOrder order = inOrder(leadRepository, contractService);
+        order.verify(leadRepository).findForUpdate(10);
+        order.verify(contractService).findByLeadId(10);
+        order.verify(leadRepository).delete(lead);
+    }
+
+    private void assertNotConverted(Contract contract, String message) {
+        assertThatThrownBy(() -> service.prepareContract(10, EMPLOYEE_ID, false))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage(message);
+        assertThatThrownBy(() -> service.convertToContract(10, contract, EMPLOYEE_ID, false))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage(message);
+        verify(contractService, never()).save(any());
     }
 
     // ---- helpers ----

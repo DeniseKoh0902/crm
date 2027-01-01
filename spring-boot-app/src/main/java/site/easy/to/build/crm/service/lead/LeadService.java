@@ -1,6 +1,7 @@
 package site.easy.to.build.crm.service.lead;
 
 import org.springframework.data.domain.Page;
+import site.easy.to.build.crm.entity.Contract;
 import site.easy.to.build.crm.entity.Customer;
 import site.easy.to.build.crm.entity.Lead;
 
@@ -21,6 +22,7 @@ public interface LeadService {
     /** Saves the lead and recalculates its score (UC-7) in one transaction. */
     public Lead save(Lead lead);
 
+    /** @throws IllegalArgumentException with the message to show, if the lead is linked to a contract */
     public void delete(Lead lead);
 
     public List<Lead> getRecentLeads(int mangerId, int limit);
@@ -58,6 +60,23 @@ public interface LeadService {
      * @throws IllegalArgumentException with the message to show, if the outcome is not allowed
      */
     void markOutcome(int leadId, String outcome, String lostReason, int userId, boolean manager);
+
+    /**
+     * Starts converting a won lead (UC-8). Nothing is saved yet.
+     * @return the contract that the lead already has, or a new contract (ID 0) with the subject, customer and lead filled in
+     * @throws java.util.NoSuchElementException if the lead does not exist
+     * @throws org.springframework.security.access.AccessDeniedException if the user may not act on the lead
+     * @throws IllegalArgumentException with the message to show, if the lead cannot be converted
+     */
+    Contract prepareContract(int leadId, int userId, boolean manager);
+
+    /**
+     * Saves the contract of a won lead, linked to the lead and its customer (UC-8). The lead is locked and checked again,
+     * so it never gets a second contract. Do not load the lead before this call, or its old values are checked.
+     * @return the given contract once saved, or the contract that the lead already had
+     * @throws RuntimeException the same exceptions as prepareContract
+     */
+    Contract convertToContract(int leadId, Contract contract, int userId, boolean manager);
 
     /** Won leads as a percentage of all won and lost leads, with one decimal, or null if no lead is closed yet (UC-9). */
     BigDecimal winRate();

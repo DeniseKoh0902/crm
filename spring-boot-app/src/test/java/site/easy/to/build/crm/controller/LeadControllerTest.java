@@ -14,6 +14,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import site.easy.to.build.crm.entity.*;
+import site.easy.to.build.crm.service.contract.ContractService;
 import site.easy.to.build.crm.service.customer.CustomerService;
 import site.easy.to.build.crm.service.file.FileService;
 import site.easy.to.build.crm.service.lead.LeadActionService;
@@ -44,6 +45,7 @@ class LeadControllerTest {
 
     private LeadService leadService;
     private LeadActionService leadActionService;
+    private ContractService contractService;
     private AuthenticationUtils authenticationUtils;
     private UserService userService;
     private MockMvc mvc;
@@ -57,6 +59,7 @@ class LeadControllerTest {
     void setUp() {
         leadService = mock(LeadService.class);
         leadActionService = mock(LeadActionService.class);
+        contractService = mock(ContractService.class);
         authenticationUtils = mock(AuthenticationUtils.class);
         userService = mock(UserService.class);
         CustomerService customerService = mock(CustomerService.class);
@@ -103,7 +106,7 @@ class LeadControllerTest {
         when(metamodel.entity(Lead.class)).thenReturn(leadType);
 
         LeadController controller = new LeadController(leadService, authenticationUtils, userService, customerService,
-                leadActionService, null, mock(FileService.class), null, null, mock(FileUtil.class), null, null, entityManager);
+                leadActionService, null, mock(FileService.class), null, null, mock(FileUtil.class), null, null, entityManager, contractService);
         mvc = MockMvcBuilders.standaloneSetup(controller).build();
     }
 
@@ -117,6 +120,36 @@ class LeadControllerTest {
         mvc.perform(get("/employee/lead/show/10").principal(loginAs(employee, "ROLE_EMPLOYEE")))
                 .andExpect(view().name("lead/show-details"))
                 .andExpect(model().attribute("history", history));
+    }
+
+    // ---- contract of a lead (UC-8) ----
+
+    @Test
+    void detailsPageOpensWithTheContractOfSomebodyElse() throws Exception {
+        Contract contract = new Contract();
+        contract.setUser(manager);
+        when(contractService.findByLeadId(10)).thenReturn(contract);
+
+        mvc.perform(get("/employee/lead/show/10").principal(loginAs(employee, "ROLE_EMPLOYEE")))
+                .andExpect(view().name("lead/show-details"))
+                .andExpect(model().attribute("contract", contract));
+    }
+
+    @Test
+    void deleteOfALeadWithAContractShowsTheMessage() throws Exception {
+        String message = "A lead linked to a contract cannot be deleted.";
+        doThrow(new IllegalArgumentException(message)).when(leadService).delete(storedLead);
+
+        mvc.perform(post("/employee/lead/delete/10").principal(loginAs(employee, "ROLE_EMPLOYEE")))
+                .andExpect(redirectedUrl("/employee/lead/show/10"))
+                .andExpect(flash().attribute("errorMessage", message));
+    }
+
+    @Test
+    void deleteOfALeadWithoutAContractStillWorks() throws Exception {
+        mvc.perform(post("/employee/lead/delete/10").principal(loginAs(employee, "ROLE_EMPLOYEE")))
+                .andExpect(redirectedUrl("/employee/lead/created-leads"));
+        verify(leadService).delete(storedLead);
     }
 
     // ---- create ----

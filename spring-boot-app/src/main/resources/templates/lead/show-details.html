@@ -72,10 +72,12 @@
                     <div class="card">
                         <div class="card-body">
                             <h4 class="card-title">Lead Details</h4>
+                            <div th:if="${successMessage != null}" class="alert alert-success" role="status" th:text="${successMessage}"></div>
+                            <div th:if="${errorMessage != null}" class="alert alert-danger" role="alert" th:text="${errorMessage}"></div>
                             <div class="row">
                                 <div class="col-md-2 col-xs-6 b-r"> <strong>Customer</strong>
                                     <br>
-                                    <p class="text-muted" th:text="${lead.customer.name}"></p>
+                                    <p class="text-muted" th:text="${lead.customer?.name}"></p>
                                 </div>
                                 <div class="col-md-2 col-xs-6 b-r"> <strong>Subject</strong>
                                     <br>
@@ -139,8 +141,6 @@
                     <div class="card">
                         <div class="card-body">
                             <h4 class="card-title">Lead Outcome</h4>
-                            <div th:if="${successMessage != null}" class="alert alert-success" role="status" th:text="${successMessage}"></div>
-                            <div th:if="${errorMessage != null}" class="alert alert-danger" role="alert" th:text="${errorMessage}"></div>
                             <button type="button" class="btn btn-outline-success" data-outcome="WON">Mark as Won</button>
                             <button type="button" class="btn btn-outline-danger" data-outcome="LOST">Mark as Lost</button>
                             <!-- Shown by the script below after one of the two buttons is clicked -->
@@ -153,6 +153,11 @@
                                 </div>
                                 <button type="submit" class="btn btn-primary">Save Outcome</button>
                             </form>
+                            <!-- Contract (UC-8) -->
+                            <div class="m-t-20">
+                                <a th:if="${contract != null}" th:href="@{/employee/contract/show-details/{id}(id=${contract.contractId})}" class="btn btn-info">View Contract</a>
+                                <a th:if="${contract == null and lead.pipelineStage.name() == 'WON'}" th:href="@{/employee/contract/create(leadId=${lead.leadId})}" class="btn btn-primary">Convert to Contract</a>
+                            </div>
                         </div>
                     </div>
                 </div>

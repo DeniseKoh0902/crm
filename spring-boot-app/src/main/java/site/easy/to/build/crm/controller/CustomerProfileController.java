@@ -129,7 +129,7 @@ public class CustomerProfileController {
         int customerId = authenticationUtils.getLoggedInUserId(authentication);
         CustomerLoginInfo customerLoginInfo = customerLoginInfoService.findById(customerId);
         Customer customer = customerService.findByEmail(customerLoginInfo.getEmail());
-        List<Contract> contracts = contractService.getCustomerContracts(customer.getCustomerId());
+        List<Contract> contracts = contractService.getContractsVisibleToCustomer(customer.getCustomerId());
 
         model.addAttribute("contracts", contracts);
         return "customer-info/my-contracts";
@@ -216,7 +216,7 @@ public class CustomerProfileController {
         if (contract == null) {
             return "error/not-found";
         }
-        if (!isLoggedInCustomer(contract.getCustomer(), authentication)) {
+        if (!isLoggedInCustomer(contract.getCustomer(), authentication) || !contractService.isVisibleToCustomer(contract)) {
             return "error/access-denied";
         }
 

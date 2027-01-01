@@ -20,8 +20,15 @@ public interface ContractService {
 
     public List<Contract> getRecentContracts(int userId, int limit);
 
+    /** Active and expired contracts of a customer. Customers never see the other statuses. */
+    List<Contract> getContractsVisibleToCustomer(int customerId);
+
+    boolean isVisibleToCustomer(Contract contract);
+
+    /** For the customer dashboard: only contracts that the customer may see. */
     public List<Contract> getRecentCustomerContracts(int customerId, int limit);
 
+    /** For the customer dashboard: only contracts that the customer may see. */
     public long countByCustomerId(int customerId);
 
     public long countByUserId(int userId);

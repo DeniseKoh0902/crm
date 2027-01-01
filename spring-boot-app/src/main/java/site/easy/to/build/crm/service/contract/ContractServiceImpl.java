@@ -13,6 +13,9 @@ import java.util.List;
 @Service
 public class ContractServiceImpl implements ContractService {
 
+    /** Customers never see contracts that are not approved, or that are canceled or archived. */
+    private static final List<String> VISIBLE_TO_CUSTOMER = List.of("active", "expired");
+
     private final ContractRepository contractRepository;
 
     public ContractServiceImpl(ContractRepository contractRepository) {
@@ -57,14 +60,24 @@ public class ContractServiceImpl implements ContractService {
     }
 
     @Override
+    public List<Contract> getContractsVisibleToCustomer(int customerId) {
+        return contractRepository.findByCustomerCustomerIdAndStatusIn(customerId, VISIBLE_TO_CUSTOMER);
+    }
+
+    @Override
+    public boolean isVisibleToCustomer(Contract contract) {
+        return contract.getStatus() != null && VISIBLE_TO_CUSTOMER.contains(contract.getStatus());
+    }
+
+    @Override
     public List<Contract> getRecentCustomerContracts(int customerId, int limit) {
         Pageable pageable = PageRequest.of(0,limit);
-        return contractRepository.findByCustomerCustomerIdOrderByCreatedAtDesc(customerId, pageable);
+        return contractRepository.findByCustomerCustomerIdAndStatusInOrderByCreatedAtDesc(customerId, VISIBLE_TO_CUSTOMER, pageable);
     }
 
     @Override
     public long countByCustomerId(int customerId) {
-        return contractRepository.countByCustomerCustomerId(customerId);
+        return contractRepository.countByCustomerCustomerIdAndStatusIn(customerId, VISIBLE_TO_CUSTOMER);
     }
 
     @Override

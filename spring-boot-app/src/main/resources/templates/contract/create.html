@@ -132,7 +132,8 @@
                                 <div class="input-group">
                                     <select name="customerId" id="customerId" class="form-control">
                                         <option th:each="customer : ${customers}" th:text="${customer.name}"
-                                                th:value="${customer.customerId}"></option>
+                                                th:value="${customer.customerId}"
+                                                th:selected="${customer.customerId == contract.customer?.customerId}"></option>
                                     </select>
                                 </div>
 

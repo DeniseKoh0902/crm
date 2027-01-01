@@ -44,6 +44,7 @@ class CustomerProfileControllerTest {
         ticketService = mock(TicketService.class);
         leadService = mock(LeadService.class);
         contractService = mock(ContractService.class);
+        when(contractService.isVisibleToCustomer(any())).thenReturn(true);
         CustomerService customerService = mock(CustomerService.class);
         redirect = new RedirectAttributesModelMap();
         when(customerService.findByEmail("ana@example.com")).thenReturn(customer);
@@ -94,6 +95,15 @@ class CustomerProfileControllerTest {
         assertThat(controller.showContractDetails(5, model, login)).isEqualTo("customer-info/contract-detail");
         assertThat(model.get("lead")).isSameAs(lead);
         assertThat(model.get("contract")).isSameAs(contract);
+    }
+
+    @Test
+    void ownerCannotOpenAContractThatIsNotApproved() {
+        Contract contract = contract(customer);
+        when(contractService.findByContractId(5)).thenReturn(contract);
+        when(contractService.isVisibleToCustomer(contract)).thenReturn(false);
+
+        assertThat(controller.showContractDetails(5, new ExtendedModelMap(), login)).isEqualTo("error/access-denied");
     }
 
     @Test

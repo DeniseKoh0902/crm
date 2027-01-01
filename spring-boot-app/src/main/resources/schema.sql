@@ -306,7 +306,7 @@ CREATE TABLE IF NOT EXISTS `trigger_contract` (
   `description` text,
   `start_date` date DEFAULT NULL,
   `end_date` date DEFAULT NULL,
-  `amount` decimal(10,0) DEFAULT NULL,
+  `amount` decimal(10,2) DEFAULT NULL,
   `google_drive` tinyint(1) DEFAULT NULL,
   `google_drive_folder_id` varchar(255) DEFAULT NULL,
   `lead_id` int unsigned DEFAULT NULL,

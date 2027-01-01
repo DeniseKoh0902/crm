@@ -538,6 +538,29 @@ CREATE TABLE IF NOT EXISTS `contract_approval` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 --
+-- Table structure for table `contract_version` (Module 4, UC-18 Manage Contract Versions)
+--
+
+CREATE TABLE IF NOT EXISTS `contract_version` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `contract_id` int unsigned NOT NULL,
+  `version_number` int NOT NULL,
+  `subject` varchar(255) DEFAULT NULL,
+  `description` text,
+  `start_date` date DEFAULT NULL,
+  `end_date` date DEFAULT NULL,
+  `amount` decimal(10,2) DEFAULT NULL,
+  `customer_id` int unsigned DEFAULT NULL,
+  `customer_name` varchar(255) DEFAULT NULL,
+  `note` varchar(255) DEFAULT NULL,
+  `created_by` varchar(255) NOT NULL,
+  `created_at` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_contract_version_number` (`contract_id`,`version_number`),
+  CONSTRAINT `fk_contract_version_contract` FOREIGN KEY (`contract_id`) REFERENCES `trigger_contract` (`contract_id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+--
 -- Table structure for table `ticket_status_history` (Module 3, UC-11.1 Record Status History)
 --
 

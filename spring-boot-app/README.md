@@ -11,7 +11,7 @@ The OSGi version of the same application is in the `osgi-app` folder next to thi
 | 1 Customer and User Management | Denise Koh Wei Sin | Segments, duplicate detection, merge, CSV import/export, audit log | Built and tested: segments (UC-1), duplicate detection (UC-2), merge (UC-3), CSV import and export (UC-4), audit log (UC-5) |
 | 2 Sales Pipeline | Shaif Ahmad Bin Tufail Ahmad | Pipeline stages and history, lead scoring, convert to contract, win/loss, forecast | In progress: pipeline fields (PR 1), pipeline board and stage history (UC-6, UC-6.1) built and tested |
 | 3 Customer Support | Shahir Izzat Danial Bin Mohd Aziz Shah | Status transitions and history, SLA, auto-escalation, survey, knowledge base | In progress: status changes (UC-11), status history (UC-11.1), SLA deadlines (UC-12), auto-escalation (UC-13), satisfaction survey (UC-14) and knowledge base search (UC-15) built and unit-tested |
-| 4 Contract Management | Xie Jia | Approval, versions, renewal and expiry alerts, value report | Not started |
+| 4 Contract Management | Xie Jia | Approval, versions, renewal and expiry alerts, value report | In progress: submit for approval (UC-16), approve or reject (UC-17) and contract versions (UC-18) built and tested |
 | 5 Marketing Campaign | Tan Yi Tong | Campaigns from templates, segment targeting, scheduling, open and click tracking | In progress: create campaign (UC-21) and target audience (UC-22) built and tested |
  
 Update this table when your module changes.

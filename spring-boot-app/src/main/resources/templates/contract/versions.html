@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+
+<div th:insert="~{/general/head.html}"></div>
+<meta name="_csrf" content="${_csrf.token}"/>
+<meta name="_csrf_header" content="${_csrf.headerName}"/>
+<!-- Editable CSS -->
+
+<!-- Custom CSS -->
+<link th:href="@{/css/style.min.css}" rel="stylesheet">
+<!-- page css -->
+<link th:href="@{/css/pages/inbox.css}" rel="stylesheet">
+
+<!-- HTML5 Shim and Respond.js IE8 support of HTML5 elements and media queries -->
+<!-- WARNING: Respond.js doesn't work if you view the page via file:// -->
+<!--[if lt IE 9]>
+<script src="https://oss.maxcdn.com/libs/html5shiv/3.7.0/html5shiv.js"></script>
+<script src="https://oss.maxcdn.com/libs/respond.js/1.4.2/respond.min.js"></script>
+<![endif]-->
+</head>
+
+<body class="skin-blue fixed-layout">
+<!-- ============================================================== -->
+<!-- Preloader - style you can find in spinners.css -->
+<!-- ============================================================== -->
+<div class="preloader">
+    <div class="loader">
+        <div class="loader__figure"></div>
+        <p class="loader__label">CRM</p>
+    </div>
+</div>
+<!-- ============================================================== -->
+<!-- Main wrapper - style you can find in pages.scss -->
+<!-- ============================================================== -->
+<div id="main-wrapper">
+    <!-- ============================================================== -->
+    <!-- Topbar header - style you can find in pages.scss -->
+    <!-- ============================================================== -->
+    <div th:insert="~{/general/header.html}"></div>
+    <!-- ============================================================== -->
+    <!-- End Topbar header -->
+    <!-- ============================================================== -->
+    <!-- ============================================================== -->
+    <!-- Left Sidebar - style you can find in sidebar.scss  -->
+    <!-- ============================================================== -->
+    <div th:insert="~{/general/left-sidebar.html}"></div>
+    <!-- ============================================================== -->
+    <!-- End Left Sidebar - style you can find in sidebar.scss  -->
+    <!-- ============================================================== -->
+    <!-- ============================================================== -->
+    <!-- Page wrapper  -->
+    <!-- ============================================================== -->
+    <div class="page-wrapper">
+        <!-- ============================================================== -->
+        <!-- Container fluid  -->
+        <!-- ============================================================== -->
+        <div class="container-fluid">
+            <!-- ============================================================== -->
+            <!-- Bread crumb and right sidebar toggle -->
+            <!-- ============================================================== -->
+            <div th:insert="~{/general/page-titles.html}"></div>
+            <!-- ============================================================== -->
+            <!-- End Bread crumb and right sidebar toggle -->
+            <!-- ============================================================== -->
+            <!-- ============================================================== -->
+            <!-- Start Page Content -->
+            <!-- ============================================================== -->
+            <div class="row">
+                <!-- Column -->
+                <!-- Column -->
+                <div class="col-lg-12">
+                    <div class="card">
+                        <div class="card-body">
+                            <h4 class="card-title" th:text="${'Version history: ' + contract.subject}"></h4>
+                            <div class="alert alert-success" th:if="${successMessage}" th:text="${successMessage}"></div>
+                            <div class="alert alert-danger" th:if="${errorMessage}" th:text="${errorMessage}"></div>
+                            <p class="text-muted">
+                                Status: <span th:text="${#strings.replace(contract.status, '-', ' ')}"></span>.
+                                <span th:if="${editable}">Restoring a version makes the contract a draft, so a manager has to approve it again. Attachments are not changed. If the customer of that version was deleted, the current customer stays.</span>
+                                <span th:unless="${editable}">Versions cannot be restored in this status.</span>
+                            </p>
+                            <p th:if="${#lists.isEmpty(versions)}">No versions yet. The first one is saved the next time the contract is edited.</p>
+                            <div class="table-responsive" th:unless="${#lists.isEmpty(versions)}">
+                                <table class="table table-bordered">
+                                    <thead>
+                                    <tr><th>Version</th><th>Date</th><th>By</th><th>Change</th><th>Subject</th><th>Amount (RM)</th><th>Restore</th></tr>
+                                    </thead>
+                                    <tbody>
+                                    <tr th:each="version, row : ${versions}">
+                                        <td th:text="${version.versionNumber}"></td>
+                                        <td th:text="${#temporals.format(version.createdAt, 'yyyy-MM-dd HH:mm')}"></td>
+                                        <td th:text="${version.createdBy}"></td>
+                                        <td th:text="${version.note}"></td>
+                                        <td th:text="${version.subject}"></td>
+                                        <td th:text="${version.amount}"></td>
+                                        <td>
+                                            <form method="post" th:if="${editable and !row.first}" th:action="@{/employee/contract/versions/{id}/restore(id=${contract.contractId})}">
+                                                <input type="hidden" name="versionNumber" th:value="${version.versionNumber}">
+                                                <button type="submit" class="btn btn-sm btn-primary">Restore</button>
+                                            </form>
+                                            <span class="text-muted" th:if="${row.first}">Latest</span>
+                                        </td>
+                                    </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <th:block th:if="${#lists.size(versions) > 1}">
+                                <h4 class="card-title m-t-30">Compare two versions</h4>
+                                <div class="alert alert-danger" th:if="${compareError}" th:text="${compareError}"></div>
+                                <form method="get" class="form-inline" th:action="@{/employee/contract/versions/{id}(id=${contract.contractId})}">
+                                    <label for="first" class="m-r-10">Version</label>
+                                    <select id="first" name="first" class="form-control m-r-10">
+                                        <option th:each="version : ${versions}" th:value="${version.versionNumber}" th:text="${version.versionNumber}"
+                                                th:selected="${version.versionNumber == (first ?: versions[1].versionNumber)}"></option>
+                                    </select>
+                                    <label for="second" class="m-r-10">with version</label>
+                                    <select id="second" name="second" class="form-control m-r-10">
+                                        <option th:each="version : ${versions}" th:value="${version.versionNumber}" th:text="${version.versionNumber}"
+                                                th:selected="${version.versionNumber == (second ?: versions[0].versionNumber)}"></option>
+                                    </select>
+                                    <button type="submit" class="btn btn-primary">Compare</button>
+                                </form>
+                                <div class="table-responsive m-t-20" th:if="${differences}">
+                                    <table class="table table-bordered">
+                                        <thead>
+                                        <tr><th>Field</th><th th:text="${'Version ' + first}"></th><th th:text="${'Version ' + second}"></th><th>Result</th></tr>
+                                        </thead>
+                                        <tbody>
+                                        <tr th:each="difference : ${differences}" th:classappend="${difference.changed} ? 'table-warning'">
+                                            <td th:text="${difference.field}"></td>
+                                            <td style="white-space: pre-line" th:text="${difference.first}"></td>
+                                            <td style="white-space: pre-line" th:text="${difference.second}"></td>
+                                            <td th:text="${difference.changed ? 'Changed' : 'Same'}"></td>
+                                        </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </th:block>
+                            <a class="btn btn-secondary m-t-20" th:href="@{/employee/contract/show-details/{id}(id=${contract.contractId})}">Back to contract</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <!-- ============================================================== -->
+            <!-- End Page Content -->
+            <!-- ============================================================== -->
+            <!-- ============================================================== -->
+            <!-- Right sidebar -->
+            <!-- ============================================================== -->
+            <!-- .right-sidebar -->
+            <div th:insert="~{/general/right-sidebar.html}"></div>
+            <!-- ============================================================== -->
+            <!-- End Right sidebar -->
+            <!-- ============================================================== -->
+        </div>
+        <!-- ============================================================== -->
+        <!-- End Container fluid  -->
+        <!-- ============================================================== -->
+    </div>
+    <!-- ============================================================== -->
+    <!-- End Page wrapper  -->
+    <!-- ============================================================== -->
+    <!-- ============================================================== -->
+    <!-- footer -->
+    <!-- ============================================================== -->
+    <div th:insert="~{/general/footer.html}"></div>
+    <!-- ============================================================== -->
+    <!-- End footer -->
+    <!-- ============================================================== -->
+</div>
+<!-- ============================================================== -->
+<!-- End Wrapper -->
+<!-- ============================================================== -->
+<!-- ============================================================== -->
+<!-- All Jquery -->
+<!-- ============================================================== -->
+<script th:inline="javascript">
+    var home = /*[[${home}]]*/ null;
+</script>
+<script th:src="@{/js/library/jquery-3.2.1.min.js}" type="text/javascript">></script>
+<!--    &lt;!&ndash; Bootstrap tether Core JavaScript &ndash;&gt;-->
+<script th:src="@{/js/library/popper.min.js}" type="text/javascript">></script>
+<script th:src="@{/js/library/bootstrap.min.js}" type="text/javascript">></script>
+<!--    &lt;!&ndash; slimscrollbar scrollbar JavaScript &ndash;&gt;-->
+<script th:src="@{/js/library/perfect-scrollbar.jquery.min.js}" type="text/javascript">></script>
+<!--Wave Effects -->
+<script th:src="@{/js/library/waves.js}" type="text/javascript">></script>
+<!--Menu sidebar -->
+<script th:src="@{/js/library/sidebarmenu.js}" type="text/javascript">></script>
+<!--stickey kit -->
+<script th:src="@{/js/library/sticky-kit.min.js}"></script>
+<script th:src="@{/js/library/jquery.sparkline.min.js}" type="text/javascript">></script>
+<!--Custom JavaScript -->
+<script th:src="@{/js/library/custom.min.js}" type="text/javascript">></script>
+<!-- Editable -->
+
+</body>
+</html>

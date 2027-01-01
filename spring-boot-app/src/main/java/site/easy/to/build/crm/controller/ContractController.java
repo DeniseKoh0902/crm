@@ -27,6 +27,7 @@ import site.easy.to.build.crm.google.service.drive.GoogleDriveApiService;
 import site.easy.to.build.crm.google.service.gmail.GoogleGmailApiService;
 import site.easy.to.build.crm.service.contract.ContractApprovalService;
 import site.easy.to.build.crm.service.contract.ContractService;
+import site.easy.to.build.crm.service.contract.ContractVersionService;
 import site.easy.to.build.crm.service.customer.CustomerService;
 import site.easy.to.build.crm.service.drive.GoogleDriveFileService;
 import site.easy.to.build.crm.service.file.FileService;
@@ -67,6 +68,7 @@ public class ContractController {
     private final ContractEmailSettingsService contractEmailSettingsService;
     private final GoogleGmailApiService googleGmailApiService;
     private final ContractApprovalService contractApprovalService;
+    private final ContractVersionService contractVersionService;
 
     @Autowired
     public ContractController(ContractService contractService, AuthenticationUtils authenticationUtils, UserService userService,
@@ -74,7 +76,8 @@ public class ContractController {
                               FileUtil fileUtil, FileService fileService, GoogleDriveFileService googleDriveFileService,
                               ContractExpirationChecker contractExpirationChecker, EntityManager entityManager,
                               ContractEmailSettingsService contractEmailSettingsService,
-                              GoogleGmailApiService googleGmailApiService, ContractApprovalService contractApprovalService) {
+                              GoogleGmailApiService googleGmailApiService, ContractApprovalService contractApprovalService,
+                              ContractVersionService contractVersionService) {
         this.contractService = contractService;
         this.authenticationUtils = authenticationUtils;
         this.userService = userService;
@@ -89,6 +92,7 @@ public class ContractController {
         this.contractEmailSettingsService = contractEmailSettingsService;
         this.googleGmailApiService = googleGmailApiService;
         this.contractApprovalService = contractApprovalService;
+        this.contractVersionService = contractVersionService;
     }
 
     /** Never taken from the form: the status only changes through ContractApprovalController. */
@@ -127,6 +131,61 @@ public class ContractController {
         model.addAttribute("closeOptions", contractApprovalService.getCloseOptions(contract.getStatus()));
         model.addAttribute("approvalHistory", contractApprovalService.history(id));
         return "contract/show-details";
+    }
+
+    /** UC-18 Manage Contract Versions: the history, and two versions side by side if both are chosen. */
+    @GetMapping("/versions/{id}")
+    public String showVersions(@PathVariable("id") int id, @RequestParam(value = "first", required = false) Integer first,
+                               @RequestParam(value = "second", required = false) Integer second, Model model, Authentication authentication) {
+        Contract contract = contractService.findByContractId(id);
+        String errorPage = checkAccess(contract, authentication);
+        if (errorPage != null) {
+            return errorPage;
+        }
+        model.addAttribute("contract", contract);
+        model.addAttribute("versions", contractVersionService.history(id));
+        model.addAttribute("editable", contractApprovalService.isEditable(contract.getStatus()));
+        model.addAttribute("first", first);
+        model.addAttribute("second", second);
+        if (first != null && second != null) {
+            try {
+                model.addAttribute("differences", contractVersionService.compare(id, first, second));
+            } catch (IllegalArgumentException e) {
+                model.addAttribute("compareError", e.getMessage());
+            }
+        }
+        return "contract/versions";
+    }
+
+    @PostMapping("/versions/{id}/restore")
+    public String restoreVersion(@PathVariable("id") int id, @RequestParam("versionNumber") int versionNumber,
+                                 Authentication authentication, RedirectAttributes redirectAttributes) {
+        String errorPage = checkAccess(contractService.findByContractId(id), authentication);
+        if (errorPage != null) {
+            return errorPage;
+        }
+        try {
+            contractVersionService.restore(id, versionNumber);
+            redirectAttributes.addFlashAttribute("successMessage", "Version " + versionNumber + " restored. The contract is now a draft.");
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("errorMessage", e.getMessage());
+        }
+        return "redirect:/employee/contract/versions/" + id;
+    }
+
+    /** The error page to show, or null if the user may work with this contract. */
+    private String checkAccess(Contract contract, Authentication authentication) {
+        if (contract == null) {
+            return "error/not-found";
+        }
+        User loggedInUser = userService.findById(authenticationUtils.getLoggedInUserId(authentication));
+        if (loggedInUser.isInactiveUser()) {
+            return "error/account-inactive";
+        }
+        if (!AuthorizationUtil.checkIfUserAuthorized(contract.getUser(), loggedInUser) && !AuthorizationUtil.hasRole(authentication, "ROLE_MANAGER")) {
+            return "error/access-denied";
+        }
+        return null;
     }
 
     @GetMapping("/manager/show-all")

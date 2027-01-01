@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import site.easy.to.build.crm.entity.Contract;
 import site.easy.to.build.crm.entity.Customer;
 import site.easy.to.build.crm.repository.ContractRepository;
+import site.easy.to.build.crm.repository.ContractVersionRepository;
 
 import java.util.List;
 
@@ -17,9 +18,11 @@ public class ContractServiceImpl implements ContractService {
     private static final List<String> VISIBLE_TO_CUSTOMER = List.of("active", "expired");
 
     private final ContractRepository contractRepository;
+    private final ContractVersionRepository versionRepository;
 
-    public ContractServiceImpl(ContractRepository contractRepository) {
+    public ContractServiceImpl(ContractRepository contractRepository, ContractVersionRepository versionRepository) {
         this.contractRepository = contractRepository;
+        this.versionRepository = versionRepository;
     }
 
     @Override
@@ -43,8 +46,11 @@ public class ContractServiceImpl implements ContractService {
     }
 
     @Override
+    @Transactional
     public Contract save(Contract contract) {
+        boolean isNew = contract.getContractId() == 0;
         contractRepository.save(contract);
+        versionRepository.saveIfChanged(contract, isNew ? "Created" : "Edited", LoggedInUser.name());
         return contract;
     }
 

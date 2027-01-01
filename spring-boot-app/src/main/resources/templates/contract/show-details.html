@@ -142,6 +142,7 @@
                                 </th:block>
                             </div>
                             <a class="btn btn-secondary" th:if="${editable}" th:href="@{/employee/contract/update/{id}(id=${contract.contractId})}">Edit</a>
+                            <a class="btn btn-secondary" th:href="@{/employee/contract/versions/{id}(id=${contract.contractId})}">Version history</a>
                             <form class="d-inline" method="post" th:each="option : ${closeOptions}"
                                   th:action="@{/employee/contract/close/{id}(id=${contract.contractId})}">
                                 <input type="hidden" name="newStatus" th:value="${option}">

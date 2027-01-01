@@ -14,6 +14,7 @@ public interface ContractService {
 
     public List<Contract> getEmployeeCreatedContracts(int userId);
 
+    /** Also saves a version (UC-18). To save an edit, use ContractApprovalService.saveEdited. */
     public Contract save(Contract contract);
 
     public void delete(Contract contract);

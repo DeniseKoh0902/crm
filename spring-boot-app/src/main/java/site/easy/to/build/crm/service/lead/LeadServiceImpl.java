@@ -7,6 +7,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import site.easy.to.build.crm.entity.Contract;
 import site.easy.to.build.crm.entity.Customer;
 import site.easy.to.build.crm.repository.LeadRepository;
 import site.easy.to.build.crm.entity.Lead;
@@ -73,7 +74,12 @@ public class LeadServiceImpl implements LeadService {
     }
 
     @Override
+    @Transactional
     public void delete(Lead lead) {
+        leadRepository.findForUpdate(lead.getLeadId()); // so that it cannot be converted to a contract at the same time
+        if (contractService.findByLeadId(lead.getLeadId()) != null) {
+            throw new IllegalArgumentException("A lead linked to a contract cannot be deleted.");
+        }
         leadRepository.delete(lead);
     }
 
@@ -184,6 +190,35 @@ public class LeadServiceImpl implements LeadService {
     }
 
     @Override
+    public Contract prepareContract(int leadId, int userId, boolean manager) {
+        Lead lead = checkAccess(leadRepository.findByLeadId(leadId), userId, manager);
+        checkConvertible(lead);
+        Contract existing = contractService.findByLeadId(leadId);
+        if (existing != null) {
+            return existing;
+        }
+        Contract contract = new Contract();
+        contract.setSubject(lead.getName());
+        contract.setLead(lead);
+        contract.setCustomer(lead.getCustomer());
+        return contract;
+    }
+
+    @Override
+    @Transactional
+    public Contract convertToContract(int leadId, Contract contract, int userId, boolean manager) {
+        Lead lead = lockLead(leadId, userId, manager);
+        checkConvertible(lead);
+        Contract existing = contractService.findByLeadId(leadId);
+        if (existing != null) {
+            return existing;
+        }
+        contract.setLead(lead);
+        contract.setCustomer(lead.getCustomer()); // never the customer sent by the browser
+        return contractService.save(contract);
+    }
+
+    @Override
     public BigDecimal winRate() {
         long won = leadRepository.countByPipelineStage(PipelineStage.WON);
         long closed = won + leadRepository.countByPipelineStage(PipelineStage.LOST);
@@ -206,7 +241,10 @@ public class LeadServiceImpl implements LeadService {
 
     // Locks the lead until the transaction ends, so two changes at the same time cannot mix
     private Lead lockLead(int leadId, int userId, boolean manager) {
-        Lead lead = leadRepository.findForUpdate(leadId);
+        return checkAccess(leadRepository.findForUpdate(leadId), userId, manager);
+    }
+
+    private Lead checkAccess(Lead lead, int userId, boolean manager) {
         if (lead == null) {
             throw new NoSuchElementException("Lead not found.");
         }
@@ -214,6 +252,15 @@ public class LeadServiceImpl implements LeadService {
             throw new AccessDeniedException("The lead is not assigned to this employee.");
         }
         return lead;
+    }
+
+    private void checkConvertible(Lead lead) {
+        if (lead.getPipelineStage() != PipelineStage.WON) {
+            throw new IllegalArgumentException("Only a won lead can be converted to a contract.");
+        }
+        if (lead.getCustomer() == null) {
+            throw new IllegalArgumentException("This lead has no customer, so it cannot be converted.");
+        }
     }
 
     private String checkLostReason(String lostReason) {

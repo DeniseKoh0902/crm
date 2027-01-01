@@ -124,7 +124,7 @@
                             </div>
                             <hr>
                             <h4 class="card-title">Approval</h4>
-                            <form class="d-inline" method="post" th:if="${contract.status == 'draft' or contract.status == 'rejected'}"
+                            <form class="d-inline" method="post" th:if="${canManage and (contract.status == 'draft' or contract.status == 'rejected')}"
                                   th:action="@{/employee/contract/submit/{id}(id=${contract.contractId})}">
                                 <button type="submit" class="btn btn-primary">Submit for approval</button>
                             </form>

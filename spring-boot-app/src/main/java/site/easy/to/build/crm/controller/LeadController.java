@@ -17,6 +17,7 @@ import org.springframework.validation.BindingResult;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import site.easy.to.build.crm.entity.*;
 import site.easy.to.build.crm.entity.settings.LeadEmailSettings;
 import site.easy.to.build.crm.google.model.calendar.EventDisplay;
@@ -26,6 +27,7 @@ import site.easy.to.build.crm.google.service.acess.GoogleAccessService;
 import site.easy.to.build.crm.google.service.calendar.GoogleCalendarApiService;
 import site.easy.to.build.crm.google.service.drive.GoogleDriveApiService;
 import site.easy.to.build.crm.google.service.gmail.GoogleGmailApiService;
+import site.easy.to.build.crm.service.contract.ContractService;
 import site.easy.to.build.crm.service.customer.CustomerService;
 import site.easy.to.build.crm.service.drive.GoogleDriveFileService;
 import site.easy.to.build.crm.service.file.FileService;
@@ -61,6 +63,7 @@ public class LeadController {
     private final LeadEmailSettingsService leadEmailSettingsService;
     private final GoogleGmailApiService googleGmailApiService;
     private final EntityManager entityManager;
+    private final ContractService contractService;
 
     // Module 2 fields as named by DatabaseUtil. They have no email settings, so they are not tracked for emails.
     private static final List<String> PIPELINE_PROPERTIES = List.of("pipeline stage", "lead score", "score updated at",
@@ -70,7 +73,8 @@ public class LeadController {
     public LeadController(LeadService leadService, AuthenticationUtils authenticationUtils, UserService userService, CustomerService customerService,
                           LeadActionService leadActionService, GoogleCalendarApiService googleCalendarApiService, FileService fileService,
                           GoogleDriveApiService googleDriveApiService, GoogleDriveFileService googleDriveFileService, FileUtil fileUtil,
-                          LeadEmailSettingsService leadEmailSettingsService, GoogleGmailApiService googleGmailApiService, EntityManager entityManager) {
+                          LeadEmailSettingsService leadEmailSettingsService, GoogleGmailApiService googleGmailApiService, EntityManager entityManager,
+                          ContractService contractService) {
         this.leadService = leadService;
         this.authenticationUtils = authenticationUtils;
         this.userService = userService;
@@ -84,6 +88,7 @@ public class LeadController {
         this.leadEmailSettingsService = leadEmailSettingsService;
         this.googleGmailApiService = googleGmailApiService;
         this.entityManager = entityManager;
+        this.contractService = contractService;
     }
 
     // Only the system sets these fields, so values sent by the browser are ignored.
@@ -130,6 +135,7 @@ public class LeadController {
         model.addAttribute("lead", lead);
         model.addAttribute("event", eventDisplay);
         model.addAttribute("history", leadActionService.history(id));
+        model.addAttribute("contract", contractService.findByLeadId(id));
         model.addAttribute("attachments", attachments);
         return "lead/show-details";
     }
@@ -475,7 +481,7 @@ public class LeadController {
     }
 
     @PostMapping("/delete/{id}")
-    public String deleteLead(@PathVariable("id") int id, Authentication authentication) {
+    public String deleteLead(@PathVariable("id") int id, Authentication authentication, RedirectAttributes redirectAttributes) {
         Lead lead = leadService.findByLeadId(id);
 
         int userId = authenticationUtils.getLoggedInUserId(authentication);
@@ -487,7 +493,12 @@ public class LeadController {
             return "error/access-denied";
         }
 
-        leadService.delete(lead);
+        try {
+            leadService.delete(lead);
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("errorMessage", e.getMessage());
+            return "redirect:/employee/lead/show/" + id;
+        }
         return "redirect:/employee/lead/created-leads";
     }
 

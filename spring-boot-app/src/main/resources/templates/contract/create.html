@@ -80,6 +80,7 @@
                             <form th:object="${contract}" th:action="@{/employee/contract/create}"
                                   enctype="multipart/form-data" id="email-form" method="post">
                                 <input type="hidden" id="allFiles" name="allFiles">
+                                <input type="hidden" name="leadId" th:if="${contract.lead != null}" th:value="${contract.lead.leadId}">
 
                                 <label class="m-t-20" for="subject">Subject:</label>
                                 <div class="input-group">
@@ -129,7 +130,11 @@
                                 </div>
 
                                 <label class="m-t-20" for="customerId">Customer:</label>
-                                <div class="input-group">
+                                <div th:if="${contract.lead != null}">
+                                    <input type="hidden" name="customerId" id="customerId" th:value="${contract.customer.customerId}">
+                                    <p th:text="${contract.customer.name}"></p>
+                                </div>
+                                <div class="input-group" th:if="${contract.lead == null}">
                                     <select name="customerId" id="customerId" class="form-control">
                                         <option th:each="customer : ${customers}" th:text="${customer.name}"
                                                 th:value="${customer.customerId}"
